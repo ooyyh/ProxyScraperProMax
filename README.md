@@ -278,8 +278,8 @@ Comcast, Verizon, China Telecom, Jio, etc.) when ip-api is unavailable.
 - Uploads `docs/` as a Pages artifact and deploys it.
 - Manual inputs: candidate/alive/geo caps, provider sample size, skip geo.
 
-Enable Pages once in **Settings → Pages → Source: GitHub Actions** (the workflow
-also calls `actions/configure-pages` with `enablement: true`).
+This repository has GitHub Pages enabled with **Source: GitHub Actions**.
+If you fork it, enable Pages once under **Settings → Pages → Source: GitHub Actions**.
 
 ## Configuration
 
