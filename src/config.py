@@ -73,6 +73,7 @@ class Config:
     seeds_dir: str = "data/seeds"
     site_title: str = "ProxyScraper ProMax"
     repo_url: str = "https://github.com/ooyyh/ProxyScraperProMax"
+    pages_url: str = ""
 
     include_previous: bool = True
 
@@ -151,6 +152,7 @@ class Config:
             cfg.seeds_dir = str(output.get("seeds_dir", cfg.seeds_dir))
             cfg.site_title = str(output.get("site_title", cfg.site_title))
             cfg.repo_url = str(output.get("repo_url", cfg.repo_url))
+            cfg.pages_url = str(output.get("pages_url", cfg.pages_url))
 
         return cfg
 

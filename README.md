@@ -1,7 +1,7 @@
 # ProxyScraper ProMax
 
 [![Update Proxy Pool](https://github.com/ooyyh/ProxyScraperProMax/actions/workflows/update.yml/badge.svg)](https://github.com/ooyyh/ProxyScraperProMax/actions/workflows/update.yml)
-[![GitHub Pages](https://img.shields.io/badge/pages-live-5eead4)](https://ooyyh.github.io/ProxyScraperProMax/)
+[![GitHub Pages](https://img.shields.io/badge/pages-live-5eead4)](https://blog.ooyyh.x10.bz/ProxyScraperProMax/)
 [![License: MIT](https://img.shields.io/badge/license-MIT-818cf8)](LICENSE)
 [![Python 3.10+](https://img.shields.io/badge/python-3.10%2B-3776ab)](https://www.python.org/)
 
@@ -10,8 +10,8 @@ FOFA-discovered proxy pool managers and provider pages, async validation,
 country + residential/datacenter/mobile classification, and deterministic
 IP-routed pools.
 
-**Live site:** <https://ooyyh.github.io/ProxyScraperProMax/>
-**Static API:** <https://ooyyh.github.io/ProxyScraperProMax/api/v1/meta.json>
+**Live site:** <https://blog.ooyyh.x10.bz/ProxyScraperProMax/>
+**Static API:** <https://blog.ooyyh.x10.bz/ProxyScraperProMax/api/v1/meta.json>
 
 ---
 
@@ -148,7 +148,7 @@ git-ignored to keep the repository small.
 ## API examples
 
 ```bash
-BASE="https://ooyyh.github.io/ProxyScraperProMax"
+BASE="https://blog.ooyyh.x10.bz/ProxyScraperProMax"
 
 # whole pool
 curl -s "$BASE/api/v1/all.txt"

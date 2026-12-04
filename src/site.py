@@ -12,7 +12,10 @@ from .config import Config
 PLACEHOLDERS = ("{{REPO_URL}}", "{{POOL_COUNT}}", "{{SITE_TITLE}}", "{{GENERATED_AT}}", "{{PAGES_URL}}")
 
 
-def _pages_url(repo_url: str) -> str:
+def _pages_url(cfg: Config) -> str:
+    if cfg.pages_url:
+        return cfg.pages_url.rstrip("/")
+    repo_url = cfg.repo_url
     match = re.match(r"https://github\.com/([^/]+)/([^/]+)", repo_url)
     if match:
         repo = match.group(2)
@@ -29,7 +32,7 @@ def _replace(text: str, cfg: Config, generated_at: str) -> str:
         .replace("{{POOL_COUNT}}", str(cfg.pool_count))
         .replace("{{SITE_TITLE}}", cfg.site_title)
         .replace("{{GENERATED_AT}}", generated_at)
-        .replace("{{PAGES_URL}}", _pages_url(cfg.repo_url))
+        .replace("{{PAGES_URL}}", _pages_url(cfg))
     )
 
 
