@@ -8,10 +8,14 @@
  *   wrangler deploy
  */
 
+const FILE_RE = /^[a-z0-9_]+(\/[a-z0-9_]+)?\.txt$/;
 const ALLOWED_FILES = new Set([
   "all.txt", "http.txt", "https.txt", "socks4.txt", "socks5.txt",
-  "residential.txt", "datacenter.txt", "mobile.txt"
+  "residential.txt", "datacenter.txt", "mobile.txt", "unknown.txt",
+  "fast.txt", "medium.txt", "slow.txt"
 ]);
+const PROTOCOLS = new Set(["http", "https", "socks4", "socks5"]);
+const KINDS = new Set(["residential", "datacenter", "mobile", "unknown"]);
 
 function fnv1a(value) {
   const bytes = new TextEncoder().encode(String(value));
@@ -69,8 +73,26 @@ async function pagesFetch(env, path) {
 }
 
 async function servePoolFile(env, pool, file) {
-  if (!ALLOWED_FILES.has(file)) {
-    return json({ error: "unsupported file", allowed: [...ALLOWED_FILES] }, 400);
+  // Allow flat files, protocol/kind leaves (http/residential.txt), and
+  // protocol-only leaves; reject anything else.
+  const segments = file.split("/");
+  if (segments.length === 1) {
+    if (!ALLOWED_FILES.has(file)) {
+      return json({ error: "unsupported file", allowed: [...ALLOWED_FILES] }, 400);
+    }
+  } else if (segments.length === 2) {
+    const [a, b] = segments;
+    const leaf = b.replace(/\.txt$/, "");
+    const aIsProto = PROTOCOLS.has(a);
+    const aIsKind = KINDS.has(a);
+    const bIsProto = PROTOCOLS.has(leaf);
+    const bIsKind = KINDS.has(leaf);
+    const valid = (aIsProto && bIsKind) || (aIsKind && bIsProto);
+    if (b !== leaf + ".txt" || !valid) {
+      return json({ error: "unsupported matrix file", file }, 400);
+    }
+  } else {
+    return json({ error: "unsupported matrix file", file }, 400);
   }
   const response = await pagesFetch(env, `api/v1/pools/${pad(pool)}/${file}`);
   if (!response.ok) return json({ error: "pool file unavailable", pool, file }, 502);
@@ -102,9 +124,10 @@ export default {
         routes: {
           "/pool": "pool for CF-Connecting-IP (JSON)",
           "/pool/{n}": "pool {n} all.txt",
-          "/pool/{n}/{file}": "pool {n} file (all/http/https/socks4/socks5/residential/datacenter/mobile)",
+          "/pool/{n}/{file}": "pool {n} file (all/http/https/socks4/socks5/residential/datacenter/mobile/unknown/fast/medium/slow)",
+          "/pool/{n}/{proto}/{kind}": "pool {n} matrix leaf, e.g. /pool/07/http/residential",
           "/pool/{n}/json": "pool {n} full JSON",
-          "/proxy?country=US&type=residential&protocol=socks5&limit=20": "random filtered proxies from your pool",
+          "/proxy?country=US&type=residential&protocol=http&anonymity=elite&speed=fast&limit=20": "random filtered proxies from your pool",
           "/health": "health check"
         }
       });
@@ -145,6 +168,8 @@ export default {
       const country = (url.searchParams.get("country") || "").toUpperCase();
       const type = url.searchParams.get("type") || "";
       const protocol = url.searchParams.get("protocol") || "";
+      const anonymity = url.searchParams.get("anonymity") || "";
+      const speed = url.searchParams.get("speed") || "";
       const limit = Math.min(Math.max(parseInt(url.searchParams.get("limit") || "20", 10) || 20, 1), 200);
 
       const response = await pagesFetch(env, `api/v1/pools/${pad(pool)}.json`);
@@ -153,7 +178,12 @@ export default {
 
       if (country) proxies = proxies.filter((p) => p.country_code === country);
       if (type) proxies = proxies.filter((p) => p.kind === type);
-      if (protocol) proxies = proxies.filter((p) => p.protocol === protocol);
+      if (protocol) {
+        if (protocol === "https") proxies = proxies.filter((p) => p.https_capable || p.protocol === "https");
+        else proxies = proxies.filter((p) => p.protocol === protocol);
+      }
+      if (anonymity) proxies = proxies.filter((p) => (p.anonymity || "unknown") === anonymity);
+      if (speed) proxies = proxies.filter((p) => (p.speed_tier || "unknown") === speed);
 
       // Fisher-Yates shuffle for a fresh sample per request.
       for (let i = proxies.length - 1; i > 0; i--) {

@@ -5,36 +5,12 @@
   const cfg = window.PSPM_CONFIG || {};
   const POOLS = Number(cfg.pools) || 16;
   const $ = (id) => document.getElementById(id);
-  const nf = new Intl.NumberFormat("en-US");
+  const t = (key, vars) => (window.I18N ? window.I18N.t(key, vars) : key);
+  const esc = PSPM.esc;
+  const fmt = PSPM.fmt;
+  const flag = PSPM.flag;
 
-  const state = {
-    meta: {},
-    pools: [],
-    resolved: null,
-    pool: 0,
-    forced: null
-  };
-
-  function esc(value) {
-    return String(value == null ? "" : value).replace(/[&<>"']/g, (c) => ({
-      "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
-    }[c]));
-  }
-
-  function flag(cc) {
-    if (!cc || cc.length !== 2 || cc === "ZZ") return "🏳️";
-    return String.fromCodePoint(...[...cc.toUpperCase()].map((c) => 127397 + c.charCodeAt(0)));
-  }
-
-  function formatDate(value) {
-    if (!value) return "—";
-    const date = new Date(value);
-    if (Number.isNaN(date.getTime())) return value;
-    return date.toLocaleString(undefined, {
-      year: "numeric", month: "short", day: "2-digit",
-      hour: "2-digit", minute: "2-digit"
-    });
-  }
+  const state = { meta: {}, pools: [], resolved: null, pool: 0, forced: null };
 
   async function fetchJSON(url) {
     const response = await fetch(url, { cache: "no-store" });
@@ -42,40 +18,10 @@
     return response.json();
   }
 
-  async function copyText(text) {
-    try {
-      await navigator.clipboard.writeText(text);
-      return true;
-    } catch (e) {
-      const area = document.createElement("textarea");
-      area.value = text;
-      area.style.position = "fixed";
-      area.style.opacity = "0";
-      document.body.appendChild(area);
-      area.select();
-      let ok = false;
-      try { ok = document.execCommand("copy"); } catch (err) { ok = false; }
-      document.body.removeChild(area);
-      return ok;
-    }
-  }
-
-  function flash(button, text) {
-    if (!button) return;
-    const original = button.dataset.original || button.textContent;
-    button.dataset.original = original;
-    button.textContent = text;
-    setTimeout(() => { button.textContent = original; }, 1600);
-  }
-
   function sourceLabel(source) {
-    return {
-      query: "URL ?key= override",
-      local: "saved in this browser",
-      ipify: "detected public IP",
-      random: "random fallback (IP lookup blocked)",
-      manual: "manually entered"
-    }[source] || source;
+    const key = "poolpage.sourcelabel." + source;
+    const val = t(key);
+    return val === key ? source : val;
   }
 
   function poolInfo(pool) {
@@ -84,11 +30,15 @@
 
   function setLinks(pool) {
     const pad = PoolRouter.pad(pool);
-    $("pool-all").href = "api/v1/pools/" + pad + "/all.txt";
-    $("pool-http").href = "api/v1/pools/" + pad + "/http.txt";
-    $("pool-socks5").href = "api/v1/pools/" + pad + "/socks5.txt";
-    $("pool-residential-link").href = "api/v1/pools/" + pad + "/residential.txt";
-    $("pool-datacenter-link").href = "api/v1/pools/" + pad + "/datacenter.txt";
+    const base = "api/v1/pools/" + pad + "/";
+    $("pool-all").href = base + "all.txt";
+    $("pool-http").href = base + "http.txt";
+    $("pool-https").href = base + "https.txt";
+    $("pool-socks4").href = base + "socks4.txt";
+    $("pool-socks5").href = base + "socks5.txt";
+    $("pool-residential-link").href = base + "residential.txt";
+    $("pool-datacenter-link").href = base + "datacenter.txt";
+    $("pool-mobile-link").href = base + "mobile.txt";
     $("pool-json").href = "api/v1/pools/" + pad + ".json";
     $("pool-manifest").href = "api/v1/pools.json";
   }
@@ -100,19 +50,19 @@
 
     $("pool-number").textContent = pad;
     $("pool-key-display").textContent = state.resolved ? state.resolved.key : "—";
-    $("pool-total").textContent = nf.format(info.total || 0);
-    $("pool-residential").textContent = nf.format(info.residential || 0);
-    $("pool-datacenter").textContent = nf.format(info.datacenter || 0);
-    $("pool-mobile").textContent = nf.format(info.mobile || 0);
-    $("pool-countries").textContent = nf.format(countries);
+    $("pool-total").textContent = fmt(info.total || 0);
+    $("pool-residential").textContent = fmt(info.residential || 0);
+    $("pool-datacenter").textContent = fmt(info.datacenter || 0);
+    $("pool-mobile").textContent = fmt(info.mobile || 0);
+    $("pool-countries").textContent = fmt(countries);
 
     const bits = [
-      nf.format(info.total || 0) + " proxies in pool " + pad,
-      nf.format(info.residential || 0) + " residential",
-      nf.format(info.datacenter || 0) + " datacenter"
+      fmt(info.total || 0) + " " + t("common.proxies"),
+      fmt(info.residential || 0) + " " + t("stats.residential").toLowerCase(),
+      fmt(info.datacenter || 0) + " " + t("stats.datacenter").toLowerCase()
     ];
-    if (info.mobile) bits.push(nf.format(info.mobile) + " mobile");
-    if (state.forced !== null) bits.push("manual pool override");
+    if (info.mobile) bits.push(fmt(info.mobile) + " " + t("stats.mobile").toLowerCase());
+    if (state.forced !== null) bits.push("override");
     $("pool-meta").textContent = bits.join(" · ");
   }
 
@@ -122,30 +72,29 @@
       const active = pool.id === activePool ? " active" : "";
       return '<a class="pool-card' + active + '" href="pool.html?pool=' + pool.pad + '">' +
         '<div class="pid">' + pool.pad + '</div>' +
-        '<div class="pcount">' + nf.format(pool.total || 0) + ' proxies</div>' +
-        '<div class="pmeta">' + nf.format(pool.residential || 0) + ' res · ' +
-        nf.format(pool.datacenter || 0) + ' dc</div>' +
+        '<div class="pcount">' + fmt(pool.total || 0) + ' ' + esc(t("common.proxies")) + '</div>' +
+        '<div class="pmeta">' + fmt(pool.residential || 0) + ' ' + esc(t("stats.residential").toLowerCase()) + ' · ' +
+        fmt(pool.datacenter || 0) + ' ' + esc(t("stats.datacenter").toLowerCase()) + '</div>' +
         '</a>';
     }).join("");
   }
 
   function sampleRow(proxy) {
     const speed = proxy.speed_ms > 0 ? Math.round(proxy.speed_ms) + " ms" : "—";
-    const kind = { residential: "Residential", datacenter: "Datacenter", mobile: "Mobile", unknown: "Unknown" }[proxy.kind] || "Unknown";
     return "<tr>" +
       '<td><button class="addr" data-copy="' + esc(proxy.address) + '">' + esc(proxy.address) + "</button></td>" +
       '<td><span class="proto proto-' + esc(proxy.protocol) + '">' + esc(proxy.protocol) + "</span></td>" +
       '<td>' + flag(proxy.country_code) + " " + esc(proxy.country || proxy.country_code || "Unknown") + "</td>" +
-      '<td><span class="kind kind-' + esc(proxy.kind) + '">' + esc(kind) + "</span></td>" +
+      '<td><span class="kind kind-' + esc(proxy.kind) + '">' + esc(PSPM.kindLabel(proxy.kind)) + "</span></td>" +
       "<td>" + speed + "</td>" +
-      '<td><button class="copy" data-copy="' + esc(proxy.address) + '">Copy</button></td>' +
+      '<td><button class="copy" data-copy="' + esc(proxy.address) + '">' + esc(t("common.copy")) + "</button></td>" +
       "</tr>";
   }
 
   async function renderSample(pool) {
     const pad = PoolRouter.pad(pool);
     const body = $("pool-sample-rows");
-    body.innerHTML = '<tr><td colspan="6" style="padding:24px;text-align:center;color:var(--dim)">Loading…</td></tr>';
+    body.innerHTML = '<tr><td colspan="6" style="padding:24px;text-align:center;color:var(--dim)">' + esc(t("common.loading")) + '</td></tr>';
     try {
       const data = await fetchJSON("api/v1/pools/" + pad + ".json");
       const proxies = Array.isArray(data) ? data : (data.proxies || []);
@@ -156,9 +105,9 @@
       }).slice(0, 25);
       body.innerHTML = rows.length
         ? rows.map(sampleRow).join("")
-        : '<tr><td colspan="6" style="padding:24px;text-align:center;color:var(--dim)">This pool is empty right now.</td></tr>';
+        : '<tr><td colspan="6" style="padding:24px;text-align:center;color:var(--dim)">' + esc(t("builder.empty")) + '</td></tr>';
     } catch (error) {
-      body.innerHTML = '<tr><td colspan="6" style="padding:24px;text-align:center;color:var(--red)">Pool data unavailable.</td></tr>';
+      body.innerHTML = '<tr><td colspan="6" style="padding:24px;text-align:center;color:var(--red)">' + esc(t("common.unavailable")) + '</td></tr>';
     }
   }
 
@@ -170,7 +119,15 @@
     await renderSample(pool);
   }
 
+  function setUpdated() {
+    const when = state.meta.generated_at || cfg.generatedAt;
+    const lang = window.I18N ? window.I18N.lang : "en";
+    $("pool-updated").textContent = PSPM.formatDate(when, lang);
+    $("footer-updated").textContent = PSPM.formatDate(when, lang);
+  }
+
   async function init() {
+    if (window.I18N) window.I18N.apply();
     try {
       const [meta, pools] = await Promise.all([
         fetchJSON("api/v1/meta.json"),
@@ -189,14 +146,14 @@
 
       $("pool-key-input").value = state.resolved.key;
       $("key-source").textContent = sourceLabel(state.resolved.source);
-      $("pool-updated").textContent = formatDate(meta.generated_at || cfg.generatedAt);
-      $("footer-updated").textContent = formatDate(meta.generated_at || cfg.generatedAt);
+      $("allpools-title").textContent = t("poolpage.allpools", { pools: POOLS });
+      setUpdated();
 
       await render(pool);
     } catch (error) {
       console.error(error);
-      $("pool-updated").textContent = "data unavailable — run the update workflow";
-      $("pool-meta").textContent = "Pool data unavailable.";
+      $("pool-updated").textContent = t("common.unavailable");
+      $("pool-meta").textContent = t("common.unavailable");
     }
 
     $("use-key").addEventListener("click", async () => {
@@ -229,10 +186,10 @@
           return r.text();
         });
         const count = text.split("\n").filter(Boolean).length;
-        await copyText(text);
-        flash(button, "Copied " + nf.format(count) + " proxies");
+        await PSPM.copyText(text);
+        PSPM.flash(button, t("common.copiedN", { n: fmt(count) }));
       } catch (error) {
-        flash(button, "No pool data");
+        PSPM.flash(button, t("common.failed"));
       }
     });
 
@@ -244,27 +201,20 @@
           if (!r.ok) throw new Error("HTTP " + r.status);
           return r.text();
         });
-        await copyText(text);
-        flash(button, "Copied JSON");
+        await PSPM.copyText(text);
+        PSPM.flash(button, t("common.copiedN", { n: "JSON" }));
       } catch (error) {
-        flash(button, "No pool data");
+        PSPM.flash(button, t("common.failed"));
       }
     });
 
     $("refresh-sample").addEventListener("click", () => renderSample(state.pool));
 
-    document.addEventListener("click", async (event) => {
-      const button = event.target.closest("[data-copy]");
-      if (!button) return;
-      const value = button.dataset.copy;
-      if (!value) return;
-      const ok = await copyText(value);
-      if (button.classList.contains("addr")) {
-        button.style.color = ok ? "var(--teal)" : "var(--red)";
-        setTimeout(() => { button.style.color = ""; }, 800);
-      } else {
-        flash(button, ok ? "Copied" : "Failed");
-      }
+    window.addEventListener("pspm:lang", async () => {
+      $("key-source").textContent = sourceLabel(state.resolved ? state.resolved.source : "");
+      $("allpools-title").textContent = t("poolpage.allpools", { pools: POOLS });
+      setUpdated();
+      await render(state.pool);
     });
   }
 

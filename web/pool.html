@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>My Pool — {{SITE_TITLE}}</title>
   <meta name="description" content="Deterministic IP-based proxy pool router. Your client IP maps to one of {{POOL_COUNT}} pools." />
-  <meta name="theme-color" content="#070a12" />
+  <meta name="theme-color" content="#060910" />
   <link rel="icon" href="favicon.svg" type="image/svg+xml" />
   <link rel="stylesheet" href="assets/style.css" />
 </head>
@@ -15,71 +15,77 @@
 <header class="topbar">
   <a class="brand" href="./">
     <span class="brand-mark">P</span>
-    <span>ProxyScraper <b>ProMax</b></span>
+    <span>ProxyScraper <b>ProMax</b><small data-i18n="brand.tag">Proxy pool</small></span>
   </a>
   <nav class="nav" aria-label="Main">
-    <a href="index.html">Dashboard</a>
-    <a href="index.html#countries">Countries</a>
-    <a href="api.html">API</a>
-    <a class="gh" href="{{REPO_URL}}" target="_blank" rel="noopener">GitHub ↗</a>
+    <a href="index.html" data-i18n="nav.dashboard">Dashboard</a>
+    <a href="index.html#builder" data-i18n="nav.explorer">Explorer</a>
+    <a href="api.html" data-i18n="nav.api">API</a>
+    <a class="gh" href="{{REPO_URL}}" target="_blank" rel="noopener" data-i18n="nav.github">GitHub</a>
+    <button class="lang-btn" id="lang-toggle" data-lang-switch title="Switch language">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.5 2.7 2.5 15.3 0 18M12 3c-2.5 2.7-2.5 15.3 0 18"/></svg>
+      <span>中文</span>
+    </button>
   </nav>
 </header>
 
 <main>
   <section class="hero pool-hero">
     <div class="hero-copy">
-      <div class="eyebrow"><span class="dot"></span> IP-ROUTED POOL · <span id="pool-updated">loading…</span></div>
-      <h1>Your pool.<br /><span class="grad">Only yours.</span></h1>
-      <p class="lede">
-        The router hashes your public IP into one of {{POOL_COUNT}} pools.
-        Different IPs land in different pools, so clients spread across the
-        whole live pool without coordination.
+      <div class="eyebrow"><span class="dot"></span> <span data-i18n="poolpage.eyebrow">IP-routed pool</span> · <span id="pool-updated">…</span></div>
+      <h1><span data-i18n="poolpage.title">Your pool</span><br /><span class="grad" data-i18n="poolpage.titleGrad">Only yours.</span></h1>
+      <p class="lede" data-i18n="poolpage.lede">
+        The router hashes your public IP into one of the pools. Different IPs land in
+        different pools, so clients spread across the whole live pool without coordination.
       </p>
       <div class="key-row">
-        <input id="pool-key-input" type="text" spellcheck="false" placeholder="IP or custom key" />
-        <button class="btn primary small" id="use-key">Use this key</button>
-        <button class="btn ghost small" id="detect-key">Detect my IP</button>
+        <input id="pool-key-input" type="text" spellcheck="false" placeholder="IP or custom key" data-i18n-attr="placeholder:poolpage.keyplaceholder" />
+        <button class="btn primary small" id="use-key" data-i18n="poolpage.usekey">Use this key</button>
+        <button class="btn ghost small" id="detect-key" data-i18n="poolpage.detect">Detect my IP</button>
       </div>
-      <p class="fine">Key source: <code id="key-source">detecting…</code>. You can also open <code>pool.html?key=1.2.3.4</code>.</p>
+      <p class="fine"><span data-i18n="poolpage.keysource">Key source</span>: <code id="key-source">…</code> · <code>pool.html?key=1.2.3.4</code></p>
     </div>
 
     <aside class="hero-card">
       <div class="card-top">
-        <span class="card-label">POOL ASSIGNMENT</span>
-        <span class="live-pill"><span class="pulse"></span> STABLE</span>
+        <span class="card-label" data-i18n="poolpage.assignment">Pool assignment</span>
+        <span class="live-pill"><span class="pulse"></span> <span data-i18n="poolpage.stable">Stable</span></span>
       </div>
       <div class="pool-big"><span id="pool-number">—</span><small>/{{POOL_COUNT}}</small></div>
-      <div class="pool-key">key <code id="pool-key-display">—</code></div>
-      <div class="pool-meta" id="pool-meta">Hashing…</div>
+      <div class="pool-key"><span data-i18n="card.clientkey">client key</span> <code id="pool-key-display">—</code></div>
+      <div class="pool-meta" id="pool-meta">…</div>
       <div class="pool-actions">
-        <button class="btn primary small" id="copy-pool-list">Copy list</button>
-        <button class="btn small" id="copy-pool-json">Copy JSON</button>
+        <button class="btn primary small" id="copy-pool-list" data-i18n="poolpage.copylist">Copy list</button>
+        <button class="btn small" id="copy-pool-json" data-i18n="poolpage.copyjson">Copy JSON</button>
       </div>
     </aside>
   </section>
 
   <section class="stat-grid" aria-label="Assigned pool statistics">
-    <div class="stat"><span>Pool proxies</span><b id="pool-total">—</b><small>live</small></div>
-    <div class="stat res"><span>Residential</span><b id="pool-residential">—</b><small>home / ISP</small></div>
-    <div class="stat dc"><span>Datacenter</span><b id="pool-datacenter">—</b><small>hosting / cloud</small></div>
-    <div class="stat mob"><span>Mobile</span><b id="pool-mobile">—</b><small>cellular</small></div>
-    <div class="stat"><span>Countries</span><b id="pool-countries">—</b><small>in this pool</small></div>
+    <div class="stat"><span data-i18n="poolpage.poolproxies">Pool proxies</span><b id="pool-total">—</b><small data-i18n="stats.total">Total live</small></div>
+    <div class="stat res"><span data-i18n="stats.residential">Residential</span><b id="pool-residential">—</b><small data-i18n="common.home">home / ISP</small></div>
+    <div class="stat dc"><span data-i18n="stats.datacenter">Datacenter</span><b id="pool-datacenter">—</b><small data-i18n="common.hosting">hosting / cloud</small></div>
+    <div class="stat mob"><span data-i18n="stats.mobile">Mobile</span><b id="pool-mobile">—</b><small data-i18n="common.cellular">cellular</small></div>
+    <div class="stat"><span data-i18n="poolpage.countriesIn">Countries in pool</span><b id="pool-countries">—</b><small data-i18n="common.geo">geo-tagged</small></div>
   </section>
 
   <section class="panel">
     <div class="panel-head">
       <div>
-        <h2>Pool files</h2>
-        <p>Every file below is scoped to your assigned pool.</p>
+        <h2 data-i18n="poolpage.files">Pool files</h2>
+        <p data-i18n="poolpage.filesSub">Every file below is scoped to your assigned pool.</p>
       </div>
       <a class="btn ghost small" id="pool-manifest" href="api/v1/pools.json">pools.json</a>
     </div>
     <div class="link-grid" id="pool-links">
       <a class="link-card" id="pool-all" href="#">all.txt <small>protocol://ip:port</small></a>
       <a class="link-card" id="pool-http" href="#">http.txt <small>ip:port</small></a>
+      <a class="link-card" id="pool-https" href="#">https.txt <small>CONNECT</small></a>
+      <a class="link-card" id="pool-socks4" href="#">socks4.txt <small>ip:port</small></a>
       <a class="link-card" id="pool-socks5" href="#">socks5.txt <small>ip:port</small></a>
-      <a class="link-card" id="pool-residential-link" href="#">residential.txt <small>home / ISP</small></a>
-      <a class="link-card" id="pool-datacenter-link" href="#">datacenter.txt <small>hosting</small></a>
+      <a class="link-card" id="pool-residential-link" href="#">residential.txt <small data-i18n="common.home">home / ISP</small></a>
+      <a class="link-card" id="pool-datacenter-link" href="#">datacenter.txt <small data-i18n="common.hosting">hosting</small></a>
+      <a class="link-card" id="pool-mobile-link" href="#">mobile.txt <small data-i18n="common.cellular">cellular</small></a>
       <a class="link-card" id="pool-json" href="#">pool.json <small>full metadata</small></a>
     </div>
   </section>
@@ -87,15 +93,22 @@
   <section class="panel">
     <div class="panel-head">
       <div>
-        <h2>Sample from your pool</h2>
-        <p>First 25 proxies, fastest first.</p>
+        <h2 data-i18n="poolpage.sample">Sample from your pool</h2>
+        <p data-i18n="poolpage.sampleSub">First 25 proxies, fastest first.</p>
       </div>
-      <button class="btn ghost small" id="refresh-sample">Refresh</button>
+      <button class="btn ghost small" id="refresh-sample" data-i18n="poolpage.refresh">Refresh</button>
     </div>
     <div class="table-wrap">
       <table>
         <thead>
-          <tr><th>Address</th><th>Protocol</th><th>Country</th><th>Type</th><th>Speed</th><th></th></tr>
+          <tr>
+            <th data-i18n="common.address">Address</th>
+            <th data-i18n="common.protocol">Protocol</th>
+            <th data-i18n="common.country">Country</th>
+            <th data-i18n="common.type">Type</th>
+            <th data-i18n="common.speed">Speed</th>
+            <th></th>
+          </tr>
         </thead>
         <tbody id="pool-sample-rows"></tbody>
       </table>
@@ -105,10 +118,10 @@
   <section class="panel">
     <div class="panel-head">
       <div>
-        <h2>All {{POOL_COUNT}} pools</h2>
-        <p>Counts update on every scrape. Your pool is highlighted.</p>
+        <h2 id="allpools-title" data-i18n="poolpage.allpools">All pools</h2>
+        <p data-i18n="poolpage.allpoolsSub">Counts update on every scrape. Your pool is highlighted.</p>
       </div>
-      <span class="pill">fnv1a(client_key) % {{POOL_COUNT}}</span>
+      <span class="pill"><code>fnv1a(key) % {{POOL_COUNT}}</code></span>
     </div>
     <div class="pool-grid" id="pools-grid"></div>
   </section>
@@ -116,8 +129,8 @@
   <section class="panel">
     <div class="panel-head">
       <div>
-        <h2>How routing works</h2>
-        <p>Same formula on the client, in the exporter, and in the optional Cloudflare Worker.</p>
+        <h2 data-i18n="poolpage.routing">How routing works</h2>
+        <p data-i18n="poolpage.routingSub">Same formula on the client, in the exporter, and in the optional Cloudflare Worker.</p>
       </div>
     </div>
     <pre class="code"><code>// 32-bit FNV-1a
@@ -132,10 +145,7 @@ function fnv1a(str) {
 
 const pool = fnv1a(clientIp) % {{POOL_COUNT}};
 const file = `api/v1/pools/${String(pool).padStart(2, "0")}/all.txt`;</code></pre>
-    <p class="fine">
-      The Worker in <code>worker/pool-router.js</code> uses <code>CF-Connecting-IP</code>
-      so the routing happens server-side. Static Pages uses the same hash in the browser.
-    </p>
+    <p class="fine">The Worker in <code>worker/pool-router.js</code> uses <code>CF-Connecting-IP</code> so routing happens server-side.</p>
   </section>
 </main>
 
@@ -145,9 +155,9 @@ const file = `api/v1/pools/${String(pool).padStart(2, "0")}/all.txt`;</code></pr
     <b>ProxyScraper ProMax</b> · <span id="footer-updated">—</span>
   </div>
   <div class="footer-links">
-    <a href="index.html">Dashboard</a>
-    <a href="api.html">API reference</a>
-    <a href="{{REPO_URL}}" target="_blank" rel="noopener">GitHub</a>
+    <a href="index.html" data-i18n="nav.dashboard">Dashboard</a>
+    <a href="api.html" data-i18n="nav.api">API</a>
+    <a href="{{REPO_URL}}" target="_blank" rel="noopener" data-i18n="nav.github">GitHub</a>
   </div>
 </footer>
 
@@ -158,7 +168,12 @@ const file = `api/v1/pools/${String(pool).padStart(2, "0")}/all.txt`;</code></pr
     generatedAt: "{{GENERATED_AT}}"
   };
 </script>
+<script src="assets/i18n.js"></script>
+<script src="assets/ui.js"></script>
 <script src="assets/pool.js"></script>
 <script src="assets/pool-page.js"></script>
+<script>
+  document.getElementById("lang-toggle").addEventListener("click", () => I18N.toggle());
+</script>
 </body>
 </html>

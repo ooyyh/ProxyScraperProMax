@@ -1,4 +1,10 @@
-"""Static API / GitHub Pages exporter."""
+"""Static API / GitHub Pages exporter.
+
+Emits a fine-grained matrix so any combination can be fetched directly, e.g.
+HTTP + US + residential = ``api/v1/country/US/http/residential.txt``.
+A machine-readable ``catalog.json`` mirrors every facet count so the front-end
+can build combinations and show live numbers without downloading the pool.
+"""
 
 from __future__ import annotations
 
@@ -15,6 +21,8 @@ from .config import Config
 from .models import ANONYMITY_LEVELS, KINDS, PROTOCOLS, Proxy
 from .pool import pool_stats
 from .scraper import SourceResult
+
+SPEED_TIERS = ["fast", "medium", "slow"]
 
 
 def _write_text(path: Path, text: str) -> None:
@@ -62,12 +70,30 @@ def _is_proto(proxy: Proxy, proto: str) -> bool:
     return proxy.protocol == proto
 
 
+def _has_proto(proxy: Proxy, proto: str) -> bool:
+    return _is_proto(proxy, proto)
+
+
 def _count_by(items: list[Proxy], attr: str) -> dict[str, int]:
     counts: dict[str, int] = {}
     for item in items:
         value = getattr(item, attr) or "unknown"
         counts[value] = counts.get(value, 0) + 1
     return dict(sorted(counts.items(), key=lambda kv: -kv[1]))
+
+
+def _matrix(proxies: list[Proxy]) -> dict[str, dict[str, int]]:
+    """protocol -> kind -> count, using https-capability for the https row."""
+    out: dict[str, dict[str, int]] = {}
+    for proto in PROTOCOLS:
+        row: dict[str, int] = {}
+        for kind in KINDS:
+            count = sum(1 for p in proxies if _is_proto(p, proto) and p.kind == kind)
+            if count:
+                row[kind] = count
+        if row:
+            out[proto] = row
+    return out
 
 
 def _country_records(proxies: list[Proxy]) -> list[dict]:
@@ -89,6 +115,7 @@ def _country_records(proxies: list[Proxy]) -> list[dict]:
             "datacenter": kinds["datacenter"],
             "mobile": kinds["mobile"],
             "unknown": kinds["unknown"],
+            "matrix": _matrix(group),
         })
     records.sort(key=lambda r: (-r["total"], r["code"]))
     return records
@@ -128,7 +155,7 @@ def _build_meta(
 
     top_sources = [s for s in source_stats if s["parsed"] > 0][:30]
     return {
-        "version": "1.0.0",
+        "version": "2.0.0",
         "generated_at": generated_at,
         "site_title": cfg.site_title,
         "repo_url": cfg.repo_url,
@@ -140,6 +167,7 @@ def _build_meta(
         "by_anonymity": by_anonymity,
         "by_speed": by_speed,
         "pools_count": cfg.pool_count,
+        "matrix": _matrix(proxies),
         "pools": [
             {
                 "id": p["id"],
@@ -153,6 +181,7 @@ def _build_meta(
                 "https": p["https"],
                 "socks4": p["socks4"],
                 "socks5": p["socks5"],
+                "countries": p["countries"],
             }
             for p in pools
         ],
@@ -166,6 +195,34 @@ def _build_meta(
         },
         "validation": validation_stats,
         "runner_ip": runner_ip,
+    }
+
+
+def _build_catalog(proxies: list[Proxy], countries: list[dict], cfg: Config, generated_at: str) -> dict:
+    """A compact index the UI uses to build any combination and show counts."""
+    return {
+        "version": "2.0.0",
+        "generated_at": generated_at,
+        "total": len(proxies),
+        "unique_ips": len({p.ip for p in proxies}),
+        "protocols": [
+            {"key": proto, "count": sum(1 for p in proxies if _is_proto(p, proto))}
+            for proto in PROTOCOLS
+        ],
+        "kinds": [
+            {"key": kind, "count": sum(1 for p in proxies if p.kind == kind)}
+            for kind in KINDS
+        ],
+        "anonymity": [
+            {"key": level, "count": sum(1 for p in proxies if p.anonymity == level)}
+            for level in ANONYMITY_LEVELS
+        ],
+        "speeds": [
+            {"key": tier, "count": sum(1 for p in proxies if p.speed_tier == tier)}
+            for tier in ("fast", "medium", "slow", "unknown")
+        ],
+        "countries": countries,
+        "pools_count": cfg.pool_count,
     }
 
 
@@ -217,9 +274,11 @@ def export(
     pools = pool_stats(proxies, cfg.pool_count)
     source_stats = _source_stats(source_results)
     meta = _build_meta(proxies, countries, pools, source_stats, cfg, generated_at, runner_ip, validation_stats)
+    catalog = _build_catalog(proxies, countries, cfg, generated_at)
 
     # Global files ---------------------------------------------------------
     _write_json(api / "meta.json", meta, pretty=True)
+    _write_json(api / "catalog.json", catalog, pretty=True)
     _write_json(api / "all.json", {
         "generated_at": generated_at,
         "count": len(proxies),
@@ -233,42 +292,53 @@ def export(
         subset = [p for p in proxies if _is_proto(p, proto)]
         _write_text(api / f"{proto}.txt", _txt_lines(subset, with_protocol=False))
 
+    # Type × protocol ------------------------------------------------------
     for kind in KINDS:
         subset = [p for p in proxies if p.kind == kind]
         _write_json(api / "type" / f"{kind}.json", [p.to_dict() for p in subset])
         _write_text(api / "type" / f"{kind}.txt", _txt_lines(subset, with_protocol=False))
         for proto in PROTOCOLS:
             proto_subset = [p for p in subset if _is_proto(p, proto)]
-            if proto_subset:
-                _write_text(api / "type" / kind / f"{proto}.txt", _txt_lines(proto_subset))
+            _write_json(api / "type" / kind / f"{proto}.json", [p.to_dict() for p in proto_subset])
+            _write_text(api / "type" / kind / f"{proto}.txt", _txt_lines(proto_subset))
         # Root aliases
         _write_text(api / f"{kind}.txt", _txt_lines(subset, with_protocol=False))
 
+    # Anonymity × protocol -------------------------------------------------
     for level in ANONYMITY_LEVELS:
         subset = [p for p in proxies if p.anonymity == level]
         _write_text(api / "anonymity" / f"{level}.txt", _txt_lines(subset, with_protocol=False))
+        for proto in PROTOCOLS:
+            proto_subset = [p for p in subset if _is_proto(p, proto)]
+            if proto_subset:
+                _write_text(api / "anonymity" / level / f"{proto}.txt", _txt_lines(proto_subset))
 
-    for tier in ("fast", "medium", "slow"):
+    for tier in SPEED_TIERS:
         subset = [p for p in proxies if p.speed_tier == tier]
         _write_text(api / f"{tier}.txt", _txt_lines(subset, with_protocol=False))
 
     _write_json(api / "countries.json", countries, pretty=True)
 
-    # Country files --------------------------------------------------------
+    # Country matrix -------------------------------------------------------
     grouped_countries: dict[str, list[Proxy]] = defaultdict(list)
     for proxy in proxies:
         grouped_countries[proxy.country_code or "ZZ"].append(proxy)
 
     for code, group in grouped_countries.items():
-        country_dir = api / "country"
-        _write_json(country_dir / f"{code}.json", [p.to_dict() for p in group])
-        _write_text(country_dir / f"{code}.txt", _txt_lines(group, with_protocol=True))
+        country_dir = api / "country" / code
+        _write_json(api / "country" / f"{code}.json", [p.to_dict() for p in group])
+        _write_text(api / "country" / f"{code}.txt", _txt_lines(group, with_protocol=True))
         for proto in PROTOCOLS:
-            subset = [p for p in group if _is_proto(p, proto)]
-            _write_text(country_dir / code / f"{proto}.txt", _txt_lines(subset))
-        for kind in ("residential", "datacenter", "mobile"):
-            subset = [p for p in group if p.kind == kind]
-            _write_text(country_dir / code / f"{kind}.txt", _txt_lines(subset))
+            proto_group = [p for p in group if _is_proto(p, proto)]
+            _write_text(country_dir / f"{proto}.txt", _txt_lines(proto_group))
+            # country × protocol × kind — the "HTTP US residential" case.
+            # Always written so every URL is deterministic, even when empty.
+            for kind in KINDS:
+                combo = [p for p in proto_group if p.kind == kind]
+                _write_text(country_dir / proto / f"{kind}.txt", _txt_lines(combo))
+        for kind in KINDS:
+            kind_group = [p for p in group if p.kind == kind]
+            _write_text(country_dir / f"{kind}.txt", _txt_lines(kind_group))
 
     # Pools ----------------------------------------------------------------
     _write_json(api / "pools.json", {
@@ -284,15 +354,18 @@ def export(
     for pool in pools:
         pad = pool["pad"]
         group = grouped_pools.get(pool["id"], [])
-        pool_dir = api / "pools"
-        _write_json(pool_dir / f"{pad}.json", [p.to_dict() for p in group])
-        _write_text(pool_dir / pad / "all.txt", _txt_lines(group, with_protocol=True))
+        pool_dir = api / "pools" / pad
+        _write_json(api / "pools" / f"{pad}.json", [p.to_dict() for p in group])
+        _write_text(pool_dir / "all.txt", _txt_lines(group, with_protocol=True))
         for proto in PROTOCOLS:
-            subset = [p for p in group if _is_proto(p, proto)]
-            _write_text(pool_dir / pad / f"{proto}.txt", _txt_lines(subset))
-        for kind in ("residential", "datacenter", "mobile"):
-            subset = [p for p in group if p.kind == kind]
-            _write_text(pool_dir / pad / f"{kind}.txt", _txt_lines(subset))
+            proto_group = [p for p in group if _is_proto(p, proto)]
+            _write_text(pool_dir / f"{proto}.txt", _txt_lines(proto_group))
+            for kind in KINDS:
+                combo = [p for p in proto_group if p.kind == kind]
+                _write_text(pool_dir / proto / f"{kind}.txt", _txt_lines(combo))
+        for kind in KINDS:
+            kind_group = [p for p in group if p.kind == kind]
+            _write_text(pool_dir / f"{kind}.txt", _txt_lines(kind_group))
 
     # Extras ---------------------------------------------------------------
     top = proxies[:100]
@@ -303,6 +376,7 @@ def export(
     _write_json(api / "random.json", [p.to_dict() for p in random_sample])
     _write_json(api / "sources.json", source_stats, pretty=True)
     _write_json(api / "schema.json", {
+        "version": "2.0.0",
         "proxy": {
             "ip": "string",
             "port": "integer",
@@ -326,6 +400,21 @@ def export(
             "https_capable": "boolean (HTTP CONNECT over TLS succeeded)",
             "pool": "integer",
             "sources": "array of source names",
+        },
+        "paths": {
+            "all": "api/v1/all.txt",
+            "protocol": "api/v1/{proto}.txt",
+            "type": "api/v1/type/{kind}.txt",
+            "type_protocol": "api/v1/type/{kind}/{proto}.txt",
+            "anonymity": "api/v1/anonymity/{level}.txt",
+            "country": "api/v1/country/{CC}.txt",
+            "country_protocol": "api/v1/country/{CC}/{proto}.txt",
+            "country_type": "api/v1/country/{CC}/{kind}.txt",
+            "country_protocol_type": "api/v1/country/{CC}/{proto}/{kind}.txt",
+            "pool": "api/v1/pools/{NN}/all.txt",
+            "pool_protocol": "api/v1/pools/{NN}/{proto}.txt",
+            "pool_protocol_type": "api/v1/pools/{NN}/{proto}/{kind}.txt",
+            "catalog": "api/v1/catalog.json",
         },
         "routing": "pool = fnv1a(client_key) % pools_count; proxy.pool = fnv1a(proxy.address) % pools_count",
     }, pretty=True)
@@ -354,9 +443,13 @@ def export(
     # README stats block ---------------------------------------------------
     _update_readme(cfg.root / "README.md", meta)
 
+    combo_files = (
+        len(grouped_countries) * (1 + len(PROTOCOLS) + len(PROTOCOLS) * len(KINDS) + len(KINDS))
+        + cfg.pool_count * (1 + len(PROTOCOLS) + len(PROTOCOLS) * len(KINDS) + len(KINDS))
+    )
     print(
         f"[export] {len(proxies):,} proxies | {meta['countries']} countries | "
-        f"{cfg.pool_count} pools | {len(countries)} country files",
+        f"{cfg.pool_count} pools | ~{combo_files} matrix files",
         flush=True,
     )
     return meta

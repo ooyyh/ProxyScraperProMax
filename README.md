@@ -20,15 +20,15 @@ IP-routed pools.
 
 | Metric | Value |
 |---|---|
-| Last update | `2026-12-04T16:56:42Z` |
-| Live proxies | **1,623** |
-| Unique IPs | 1,252 |
-| Countries | 79 |
-| Residential | 956 |
-| Datacenter | 632 |
-| Mobile | 35 |
-| HTTP / HTTPS | 1,097 / 393 |
-| SOCKS4 / SOCKS5 | 58 / 468 |
+| Last update | `2026-12-04T18:11:05Z` |
+| Live proxies | **620** |
+| Unique IPs | 417 |
+| Countries | 53 |
+| Residential | 280 |
+| Datacenter | 327 |
+| Mobile | 13 |
+| HTTP / HTTPS | 290 / 86 |
+| SOCKS4 / SOCKS5 | 62 / 268 |
 | Routed pools | 16 |
 <!-- STATS:END -->
 
@@ -55,11 +55,16 @@ IP-routed pools.
 - HTTPS capability probe: HTTP proxies that complete a TLS CONNECT are tagged
   `https_capable` and included in `https.txt`. The HTTPS count can overlap HTTP.
 - Country, protocol, anonymity, speed-tier and residential/datacenter/mobile splits.
-- Per-country and per-pool JSON + TXT files.
+- **Fine-grained matrix**: fetch any `protocol × country × type` combination
+  directly, e.g. `country/US/http/residential.txt` = HTTP · US · residential.
+- **In-browser builder**: pick protocol/country/type/anonymity/speed and get the
+  live count plus a direct download link (or a client-side filtered list).
+- **EN / 中文 UI toggle** with browser-language detection and `?lang=` override.
+- Per-country and per-pool JSON + TXT files, including the matrix leaves.
 - 16 balanced pools with a manifest, samples and per-kind files.
 - Static dashboard: search, filters, sorting, pagination, copy buttons, country grid.
 - Pool router page: detects public IP, shows assigned pool, copies the list.
-- Cloudflare Worker router for true server-side IP routing.
+- Cloudflare Worker router for true server-side IP routing (matrix paths supported).
 - Geo cache and previous-alive cache persisted via `actions/cache`.
 - GitHub Actions workflow every 3 hours, with manual dispatch controls.
 
@@ -121,20 +126,24 @@ docs/
 ├── assets/                    # CSS + JS (no CDN dependencies)
 └── api/v1/
     ├── meta.json              # counts, protocols, kinds, pools, sources
+    ├── catalog.json           # every facet count (drives the UI builder)
     ├── all.json               # full proxy objects
     ├── all.txt                # protocol://ip:port
     ├── all_ipport.txt         # unique ip:port
     ├── http.txt / https.txt / socks4.txt / socks5.txt
     ├── type/{kind}.json|.txt  # residential / datacenter / mobile / unknown
-    ├── type/{kind}/{proto}.txt
+    ├── type/{kind}/{proto}.json|.txt
     ├── country/{CC}.json|.txt
     ├── country/{CC}/{proto}.txt
     ├── country/{CC}/{kind}.txt
+    ├── country/{CC}/{proto}/{kind}.txt   # the fine-grained matrix leaf
+    ├── anonymity/{level}.txt
     ├── pools.json             # all 16 pool manifests
     ├── pools/{NN}.json        # pool metadata
     ├── pools/{NN}/all.txt     # protocol://ip:port
     ├── pools/{NN}/{proto}.txt
     ├── pools/{NN}/{kind}.txt
+    ├── pools/{NN}/{proto}/{kind}.txt
     ├── top.json               # 100 fastest
     ├── random.json            # 200 random
     ├── countries.json
@@ -162,10 +171,19 @@ curl -s "$BASE/api/v1/country/US/residential.txt"
 curl -s "$BASE/api/v1/country/DE/datacenter.txt"
 curl -s "$BASE/api/v1/type/mobile.txt"
 
+# the fine-grained combo: HTTP · United States · residential
+curl -s "$BASE/api/v1/country/US/http/residential.txt"
+# SOCKS5 · Germany · datacenter
+curl -s "$BASE/api/v1/country/DE/socks5/datacenter.txt"
+
 # routed pool (replace 07 with your pool)
 curl -s "$BASE/api/v1/pools/07/all.txt"
+curl -s "$BASE/api/v1/pools/07/http/residential.txt"
 curl -s "$BASE/api/v1/pools/07.json"
 ```
+
+The UI builder writes the same path. Facet counts for building are in
+`api/v1/catalog.json`; the full path template list is in `api/v1/schema.json`.
 
 ### Proxy JSON shape
 
@@ -232,8 +250,9 @@ Set `PAGES_BASE` in `wrangler.toml` to your Pages URL. Routes:
 |---|---|
 | `GET /pool` | JSON pool for `CF-Connecting-IP` |
 | `GET /pool/07` | `all.txt` for pool 07 |
-| `GET /pool/07/socks5.txt` | filtered file |
-| `GET /proxy?country=US&type=residential&limit=20` | random filtered proxies |
+| `GET /pool/07/socks5.txt` | protocol file |
+| `GET /pool/07/http/residential.txt` | matrix leaf for pool 07 |
+| `GET /proxy?country=US&type=residential&protocol=http&anonymity=elite&speed=fast&limit=20` | random filtered proxies |
 | `GET /health` | health check |
 
 ## FOFA seed catalog

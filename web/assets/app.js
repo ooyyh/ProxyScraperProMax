@@ -1,52 +1,30 @@
-/* Dashboard: stats, explorer, country grid, pool card. */
+/* Dashboard: stats, combination builder, live explorer, country grid, pool card. */
 (function () {
   "use strict";
 
   const cfg = window.PSPM_CONFIG || {};
   const POOLS = Number(cfg.pools) || 16;
   const $ = (id) => document.getElementById(id);
-  const nf = new Intl.NumberFormat("en-US");
+  const t = (key, vars) => (window.I18N ? window.I18N.t(key, vars) : key);
+  const esc = PSPM.esc;
+  const fmt = PSPM.fmt;
+  const flag = PSPM.flag;
 
   const state = {
     all: [],
     meta: {},
+    catalog: {},
     countries: [],
+    // builder selection
+    build: { protocol: "", country: "", kind: "", anonymity: "", speed: "" },
+    // explorer state
     filtered: [],
     page: 0,
     pageSize: 50,
-    kind: "all",
     search: "",
-    country: "",
-    protocol: "",
-    anonymity: "",
     sortKey: "speed_ms",
     sortDir: 1
   };
-
-  function esc(value) {
-    return String(value == null ? "" : value).replace(/[&<>"']/g, (c) => ({
-      "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
-    }[c]));
-  }
-
-  function flag(cc) {
-    if (!cc || cc.length !== 2 || cc === "ZZ") return "🏳️";
-    return String.fromCodePoint(...[...cc.toUpperCase()].map((c) => 127397 + c.charCodeAt(0)));
-  }
-
-  function formatDate(value) {
-    if (!value) return "—";
-    const date = new Date(value);
-    if (Number.isNaN(date.getTime())) return value;
-    return date.toLocaleString(undefined, {
-      year: "numeric", month: "short", day: "2-digit",
-      hour: "2-digit", minute: "2-digit"
-    });
-  }
-
-  function kindLabel(kind) {
-    return { residential: "Residential", datacenter: "Datacenter", mobile: "Mobile", unknown: "Unknown" }[kind] || kind || "Unknown";
-  }
 
   async function fetchJSON(url) {
     const response = await fetch(url, { cache: "no-store" });
@@ -54,35 +32,14 @@
     return response.json();
   }
 
-  async function copyText(text) {
-    try {
-      await navigator.clipboard.writeText(text);
-      return true;
-    } catch (e) {
-      const area = document.createElement("textarea");
-      area.value = text;
-      area.style.position = "fixed";
-      area.style.opacity = "0";
-      document.body.appendChild(area);
-      area.select();
-      let ok = false;
-      try { ok = document.execCommand("copy"); } catch (err) { ok = false; }
-      document.body.removeChild(area);
-      return ok;
-    }
-  }
-
-  function flash(button, text) {
-    if (!button) return;
-    const original = button.dataset.original || button.textContent;
-    button.dataset.original = original;
-    button.textContent = text;
-    setTimeout(() => { button.textContent = original; }, 1600);
-  }
-
   /* ------------------------------------------------------------------ */
   /* Stats                                                              */
   /* ------------------------------------------------------------------ */
+
+  function pct(value, total) {
+    if (!total) return "0%";
+    return Math.round((Number(value || 0) / Number(total)) * 100) + "%";
+  }
 
   function renderStats() {
     const meta = state.meta || {};
@@ -90,56 +47,240 @@
     const byProto = meta.by_protocol || {};
     const bySpeed = meta.by_speed || {};
 
-    $("stat-total").textContent = nf.format(meta.total || 0);
-    $("stat-total-sub").textContent = nf.format(meta.unique_ips || 0) + " unique IPs";
-    $("stat-residential").textContent = nf.format(byKind.residential || 0);
-    $("stat-residential-sub").textContent = pct(byKind.residential, meta.total);
-    $("stat-datacenter").textContent = nf.format(byKind.datacenter || 0);
-    $("stat-datacenter-sub").textContent = pct(byKind.datacenter, meta.total);
-    $("stat-mobile").textContent = nf.format(byKind.mobile || 0);
-    $("stat-mobile-sub").textContent = pct(byKind.mobile, meta.total);
-    $("stat-countries").textContent = nf.format(meta.countries || 0);
-    $("stat-countries-sub").textContent = "geo-tagged";
-    $("stat-fast").textContent = nf.format(bySpeed.fast || 0);
-    $("stat-fast-sub").textContent = nf.format(bySpeed.medium || 0) + " medium";
+    $("stat-total").textContent = fmt(meta.total || 0);
+    $("stat-total-sub").textContent = fmt(meta.unique_ips || 0) + " " + t("common.uniqueIps");
+    $("stat-residential").textContent = fmt(byKind.residential || 0);
+    $("stat-residential-sub").textContent = pct(byKind.residential, meta.total) + " · " + t("common.home");
+    $("stat-datacenter").textContent = fmt(byKind.datacenter || 0);
+    $("stat-datacenter-sub").textContent = pct(byKind.datacenter, meta.total) + " · " + t("common.hosting");
+    $("stat-mobile").textContent = fmt(byKind.mobile || 0);
+    $("stat-mobile-sub").textContent = pct(byKind.mobile, meta.total) + " · " + t("common.cellular");
+    $("stat-countries").textContent = fmt(meta.countries || 0);
+    $("stat-countries-sub").textContent = t("common.geo");
+    $("stat-fast").textContent = fmt(bySpeed.fast || 0);
+    $("stat-fast-sub").textContent = fmt(bySpeed.medium || 0) + " " + t("speed.medium").toLowerCase();
 
-    $("hero-total").textContent = nf.format(meta.total || 0);
-    $("hero-countries").textContent = nf.format(meta.countries || 0);
+    $("hero-total").textContent = fmt(meta.total || 0);
+    $("hero-countries").textContent = fmt(meta.countries || 0);
 
-    $("updated-at").textContent = formatDate(meta.generated_at || cfg.generatedAt);
-    $("footer-updated").textContent = formatDate(meta.generated_at || cfg.generatedAt);
+    const when = meta.generated_at || cfg.generatedAt;
+    $("updated-at").textContent = PSPM.formatDate(when, window.I18N ? window.I18N.lang : "en");
+    $("footer-updated").textContent = PSPM.formatDate(when, window.I18N ? window.I18N.lang : "en");
 
-    const protoBits = ["http", "https", "socks4", "socks5"]
-      .map((p) => p.toUpperCase() + " " + nf.format(byProto[p] || 0))
-      .join(" · ");
     const totalEl = $("stat-total");
-    if (totalEl) totalEl.title = protoBits;
+    if (totalEl) {
+      totalEl.title = ["http", "https", "socks4", "socks5"]
+        .map((p) => p.toUpperCase() + " " + fmt(byProto[p] || 0)).join(" · ");
+    }
   }
 
-  function pct(value, total) {
-    if (!total) return "0%";
-    return Math.round((Number(value || 0) / Number(total)) * 100) + "% of pool";
+  /* ------------------------------------------------------------------ */
+  /* Selects (shared)                                                   */
+  /* ------------------------------------------------------------------ */
+
+  function fillSelect(select, items, allLabelKey) {
+    const current = select.value;
+    select.innerHTML = "";
+    const all = document.createElement("option");
+    all.value = "";
+    all.textContent = t(allLabelKey);
+    select.appendChild(all);
+    items.forEach((item) => {
+      const opt = document.createElement("option");
+      opt.value = item.value;
+      opt.textContent = item.label;
+      select.appendChild(opt);
+    });
+    if ([...select.options].some((o) => o.value === current)) select.value = current;
+  }
+
+  function buildSelectOptions() {
+    const catalog = state.catalog || {};
+
+    // Country list — sorted by count, already from catalog
+    const countryItems = (catalog.countries || [])
+      .filter((c) => c.code !== "ZZ")
+      .map((c) => ({ value: c.code, label: flag(c.code) + " " + (c.name || c.code) + " (" + fmt(c.total) + ")" }));
+
+    fillSelect($("build-country"), countryItems, "country.all");
+
+    const protoItems = (catalog.protocols || []).map((p) => ({
+      value: p.key, label: p.key.toUpperCase() + " (" + fmt(p.count) + ")"
+    }));
+    fillSelect($("build-protocol"), protoItems, "common.all");
+
+    const kindItems = (catalog.kinds || []).map((k) => ({
+      value: k.key, label: t("type." + k.key) + " (" + fmt(k.count) + ")"
+    }));
+    fillSelect($("build-kind"), kindItems, "type.all");
+
+    const anonItems = (catalog.anonymity || []).map((a) => ({
+      value: a.key, label: a.key.charAt(0).toUpperCase() + a.key.slice(1) + " (" + fmt(a.count) + ")"
+    }));
+    fillSelect($("build-anonymity"), anonItems, "anonymity.all");
+
+    const speedItems = (catalog.speeds || []).filter((s) => s.key !== "unknown").map((s) => ({
+      value: s.key, label: t("speed." + s.key) + " (" + fmt(s.count) + ")"
+    }));
+    fillSelect($("build-speed"), speedItems, "speed.all");
+  }
+
+  /* ------------------------------------------------------------------ */
+  /* Builder                                                            */
+  /* ------------------------------------------------------------------ */
+
+  function buildFiltered() {
+    const b = state.build;
+    const query = state.search.trim().toLowerCase();
+    return state.all.filter((p) => {
+      if (b.protocol) {
+        if (b.protocol === "https") { if (!(p.https_capable || p.protocol === "https")) return false; }
+        else if (p.protocol !== b.protocol) return false;
+      }
+      if (b.country && (p.country_code || "ZZ") !== b.country) return false;
+      if (b.kind && p.kind !== b.kind) return false;
+      if (b.anonymity && (p.anonymity || "unknown") !== b.anonymity) return false;
+      if (b.speed && (p.speed_tier || "unknown") !== b.speed) return false;
+      if (query) {
+        const haystack = [
+          p.address, p.country, p.country_code, p.isp, p.org, p.asname, p.asn,
+          p.city, (p.sources || []).join(" ")
+        ].join(" ").toLowerCase();
+        if (!haystack.includes(query)) return false;
+      }
+      return true;
+    });
+  }
+
+  // Returns the canonical direct file path for the current selection, or "".
+  function directPath() {
+    const b = state.build;
+    const extra = b.anonymity || b.speed;
+    if (extra) return ""; // no static file combines anonymity/speed with the rest
+    const parts = [];
+    if (b.country) {
+      if (b.protocol && b.kind) return "api/v1/country/" + b.country + "/" + b.protocol + "/" + b.kind + ".txt";
+      if (b.protocol) return "api/v1/country/" + b.country + "/" + b.protocol + ".txt";
+      if (b.kind) return "api/v1/country/" + b.country + "/" + b.kind + ".txt";
+      return "api/v1/country/" + b.country + ".txt";
+    }
+    if (b.protocol && b.kind) return "api/v1/type/" + b.kind + "/" + b.protocol + ".txt";
+    if (b.kind) return "api/v1/type/" + b.kind + ".txt";
+    if (b.protocol) return "api/v1/" + b.protocol + ".txt";
+    return "api/v1/all.txt";
+  }
+
+  function directJsonPath() {
+    const b = state.build;
+    const extra = b.anonymity || b.speed;
+    if (extra) return "";
+    if (b.country) {
+      if (b.protocol && b.kind) return ""; // only txt exists at the deep combo level
+      return "";
+    }
+    if (b.kind && b.protocol) return "api/v1/type/" + b.kind + "/" + b.protocol + ".json";
+    if (b.kind) return "api/v1/type/" + b.kind + ".json";
+    return "";
+  }
+
+  function selectionLabel() {
+    const b = state.build;
+    const bits = [];
+    if (b.protocol) bits.push(b.protocol.toUpperCase());
+    if (b.country) bits.push(b.country);
+    if (b.kind) bits.push(t("type." + b.kind));
+    if (b.anonymity) bits.push(b.anonymity);
+    if (b.speed) bits.push(t("speed." + b.speed));
+    return bits.join(" · ");
+  }
+
+  function renderBuilder() {
+    const rows = buildFiltered();
+    const total = state.all.length;
+    $("builder-count").textContent = fmt(rows.length);
+    $("builder-total").textContent = t("builder.of") + " " + fmt(total) + " " + t("common.proxies");
+    $("builder-selection").textContent = selectionLabel() || t("common.all");
+
+    const path = directPath();
+    const link = $("builder-link");
+    const tag = $("builder-tag");
+    const openTxt = $("builder-open-txt");
+    const openJson = $("builder-open-json");
+    const jsonPath = directJsonPath();
+
+    if (rows.length === 0) {
+      link.textContent = "—";
+      tag.className = "builder-tag filtered";
+      tag.textContent = t("builder.empty");
+      openTxt.setAttribute("aria-disabled", "true");
+      openTxt.href = "#";
+      openJson.hidden = true;
+      $("builder-hint").textContent = "";
+      return;
+    }
+
+    link.textContent = path;
+    openTxt.href = path;
+    openTxt.textContent = t("builder.openList");
+
+    if (jsonPath) {
+      openJson.hidden = false;
+      openJson.href = jsonPath;
+      openJson.textContent = t("builder.openJson");
+    } else {
+      openJson.hidden = true;
+    }
+
+    // Is this combination exactly represented by a static file?
+    const b = state.build;
+    const exact = !(b.anonymity || b.speed);
+    if (exact) {
+      tag.className = "builder-tag direct";
+      tag.textContent = t("builder.direct");
+      $("builder-hint").textContent = t("builder.directHint");
+    } else {
+      tag.className = "builder-tag filtered";
+      tag.textContent = t("builder.nodirect");
+      $("builder-hint").textContent = t("builder.filteredHint");
+    }
+  }
+
+  function copyBuilder() {
+    const rows = buildFiltered();
+    if (!rows.length) return;
+    const text = rows.map((p) => p.address).join("\n") + "\n";
+    PSPM.copyText(text).then((ok) => {
+      PSPM.flash($("builder-copy"), ok
+        ? t("common.copiedN", { n: fmt(rows.length) })
+        : t("common.failed"));
+    });
+  }
+
+  function bindBuilder() {
+    ["protocol", "country", "kind", "anonymity", "speed"].forEach((key) => {
+      const el = $("build-" + key);
+      el.addEventListener("change", () => {
+        state.build[key] = el.value;
+        renderBuilder();
+        applyExplorerFilters();
+      });
+    });
+    $("build-reset").addEventListener("click", () => {
+      state.build = { protocol: "", country: "", kind: "", anonymity: "", speed: "" };
+      ["protocol", "country", "kind", "anonymity", "speed"].forEach((key) => { $("build-" + key).value = ""; });
+      renderBuilder();
+      applyExplorerFilters();
+    });
+    $("builder-copy").addEventListener("click", copyBuilder);
   }
 
   /* ------------------------------------------------------------------ */
   /* Countries                                                          */
   /* ------------------------------------------------------------------ */
 
-  function renderCountryOptions() {
-    const select = $("filter-country");
-    select.innerHTML = '<option value="">All countries</option>';
-    state.countries.forEach((country) => {
-      const option = document.createElement("option");
-      option.value = country.code;
-      option.textContent = flag(country.code) + " " + country.name + " (" + nf.format(country.total) + ")";
-      select.appendChild(option);
-    });
-  }
-
   function renderCountries() {
     const grid = $("country-grid");
-    const countries = state.countries.filter((c) => c.code !== "ZZ").slice(0, 30);
-    const list = countries.length ? countries : state.countries.slice(0, 30);
+    const list = state.countries.filter((c) => c.code !== "ZZ").slice(0, 36);
     const max = Math.max(1, ...list.map((c) => c.total));
     grid.innerHTML = list.map((country) => {
       const width = Math.max(4, Math.round((country.total / max) * 100));
@@ -150,9 +291,9 @@
         '<div class="cc">' + flag(country.code) + ' <b>' + esc(country.code) + '</b></div>' +
         '<div class="cname">' + esc(country.name || country.code) + '</div>' +
         '<div class="cbar"><span style="width:' + width + '%"></span></div>' +
-        '<div class="cmeta">' + nf.format(country.total) + ' proxies · ' +
-        '<span class="res">' + nf.format(country.residential || 0) + ' res</span> · ' +
-        '<span class="dc">' + nf.format(country.datacenter || 0) + ' dc</span></div>' +
+        '<div class="cmeta">' + fmt(country.total) + ' · ' +
+        '<span class="res">' + fmt(country.residential || 0) + ' ' + t("stats.residential").toLowerCase() + '</span> · ' +
+        '<span class="dc">' + fmt(country.datacenter || 0) + ' ' + t("stats.datacenter").toLowerCase() + '</span></div>' +
         '</a>';
     }).join("");
   }
@@ -172,15 +313,15 @@
     $("open-pool").href = "pool.html?key=" + encodeURIComponent(resolved.key);
 
     const bits = [
-      nf.format(info.total || 0) + " proxies",
-      nf.format(info.residential || 0) + " residential",
-      nf.format(info.datacenter || 0) + " datacenter"
+      fmt(info.total || 0) + " " + t("common.proxies"),
+      fmt(info.residential || 0) + " " + t("stats.residential").toLowerCase(),
+      fmt(info.datacenter || 0) + " " + t("stats.datacenter").toLowerCase()
     ];
-    if (info.mobile) bits.push(nf.format(info.mobile) + " mobile");
+    if (info.mobile) bits.push(fmt(info.mobile) + " " + t("stats.mobile").toLowerCase());
     $("hero-pool-meta").textContent = bits.join(" · ");
 
     const button = $("copy-pool");
-    button.addEventListener("click", async () => {
+    button.onclick = async () => {
       button.disabled = true;
       try {
         const text = await fetch("api/v1/pools/" + pad + "/all.txt", { cache: "no-store" }).then((r) => {
@@ -188,43 +329,22 @@
           return r.text();
         });
         const count = text.split("\n").filter(Boolean).length;
-        await copyText(text);
-        flash(button, "Copied " + nf.format(count) + " proxies");
+        await PSPM.copyText(text);
+        PSPM.flash(button, t("common.copiedN", { n: fmt(count) }));
       } catch (e) {
-        flash(button, "No pool data");
+        PSPM.flash(button, t("common.failed"));
       } finally {
         button.disabled = false;
       }
-    });
+    };
   }
 
   /* ------------------------------------------------------------------ */
   /* Explorer                                                           */
   /* ------------------------------------------------------------------ */
 
-  function applyFilters() {
-    const query = state.search.trim().toLowerCase();
-    state.filtered = state.all.filter((proxy) => {
-      if (state.kind !== "all" && proxy.kind !== state.kind) return false;
-      if (state.country && (proxy.country_code || "ZZ") !== state.country) return false;
-      if (state.protocol) {
-        if (state.protocol === "https") {
-          if (!(proxy.https_capable || proxy.protocol === "https")) return false;
-        } else if (proxy.protocol !== state.protocol) {
-          return false;
-        }
-      }
-      if (state.anonymity && (proxy.anonymity || "unknown") !== state.anonymity) return false;
-      if (query) {
-        const haystack = [
-          proxy.address, proxy.country, proxy.country_code, proxy.isp, proxy.org,
-          proxy.asname, proxy.asn, proxy.source, (proxy.sources || []).join(" ")
-        ].join(" ").toLowerCase();
-        if (!haystack.includes(query)) return false;
-      }
-      return true;
-    });
-
+  function applyExplorerFilters() {
+    state.filtered = buildFiltered();
     const key = state.sortKey;
     const dir = state.sortDir;
     state.filtered.sort((a, b) => {
@@ -239,7 +359,6 @@
       }
       return dir * ((av || 0) - (bv || 0));
     });
-
     state.page = 0;
     renderTable();
   }
@@ -251,11 +370,11 @@
       '<td><button class="addr" data-copy="' + esc(proxy.address) + '">' + esc(proxy.address) + "</button></td>" +
       '<td><span class="proto proto-' + esc(proxy.protocol) + '">' + esc(proxy.protocol) + "</span></td>" +
       '<td>' + flag(proxy.country_code) + " " + esc(proxy.country || proxy.country_code || "Unknown") + "</td>" +
-      '<td><span class="kind kind-' + esc(proxy.kind) + '">' + esc(kindLabel(proxy.kind)) + "</span></td>" +
+      '<td><span class="kind kind-' + esc(proxy.kind) + '">' + esc(PSPM.kindLabel(proxy.kind)) + "</span></td>" +
       "<td>" + esc(proxy.anonymity || "unknown") + "</td>" +
       "<td>" + speed + "</td>" +
       '<td><a href="api/v1/pools/' + pad + '/all.txt">' + pad + "</a></td>" +
-      '<td><button class="copy" data-copy="' + esc(proxy.address) + '">Copy</button></td>' +
+      '<td><button class="copy" data-copy="' + esc(proxy.address) + '">' + esc(t("common.copy")) + "</button></td>" +
       "</tr>";
   }
 
@@ -269,10 +388,10 @@
     const rows = state.filtered.slice(start, start + state.pageSize);
     body.innerHTML = rows.length
       ? rows.map(rowHtml).join("")
-      : '<tr><td colspan="8" style="padding:28px;text-align:center;color:var(--dim)">No proxies match these filters.</td></tr>';
+      : '<tr><td colspan="8" style="padding:28px;text-align:center;color:var(--dim)">' + esc(t("explorer.empty")) + "</td></tr>";
 
     $("result-count").textContent =
-      nf.format(state.filtered.length) + " of " + nf.format(state.all.length) + " proxies";
+      t("explorer.showing", { shown: fmt(state.filtered.length), total: fmt(state.all.length), grand: fmt(state.meta.total || state.all.length) });
     $("page-label").textContent = (state.page + 1) + " / " + pages;
     $("prev-page").disabled = state.page <= 0;
     $("next-page").disabled = state.page >= pages - 1;
@@ -287,25 +406,14 @@
     });
   }
 
-  function resetFilters() {
-    state.kind = "all";
+  function resetExplorer() {
     state.search = "";
-    state.country = "";
-    state.protocol = "";
-    state.anonymity = "";
     state.page = 0;
     state.sortKey = "speed_ms";
     state.sortDir = 1;
-
     $("search").value = "";
-    $("filter-country").value = "";
-    $("filter-protocol").value = "";
-    $("filter-anonymity").value = "";
-    document.querySelectorAll("#kind-tabs button").forEach((btn) => {
-      btn.classList.toggle("active", btn.dataset.kind === "all");
-    });
     updateSortHeaders();
-    applyFilters();
+    applyExplorerFilters();
   }
 
   /* ------------------------------------------------------------------ */
@@ -319,83 +427,37 @@
       const value = event.target.value;
       searchTimer = setTimeout(() => {
         state.search = value;
-        applyFilters();
+        renderBuilder();
+        applyExplorerFilters();
       }, 120);
     });
 
-    $("filter-country").addEventListener("change", (event) => {
-      state.country = event.target.value;
-      applyFilters();
-    });
-    $("filter-protocol").addEventListener("change", (event) => {
-      state.protocol = event.target.value;
-      applyFilters();
-    });
-    $("filter-anonymity").addEventListener("change", (event) => {
-      state.anonymity = event.target.value;
-      applyFilters();
-    });
-    $("reset-filters").addEventListener("click", resetFilters);
-
-    $("kind-tabs").addEventListener("click", (event) => {
-      const button = event.target.closest("button[data-kind]");
-      if (!button) return;
-      state.kind = button.dataset.kind;
-      document.querySelectorAll("#kind-tabs button").forEach((btn) => {
-        btn.classList.toggle("active", btn === button);
-      });
-      applyFilters();
-    });
+    $("reset-filters").addEventListener("click", resetExplorer);
 
     document.querySelectorAll("th[data-sort]").forEach((th) => {
       th.addEventListener("click", () => {
         const key = th.dataset.sort;
-        if (state.sortKey === key) {
-          state.sortDir = state.sortDir === 1 ? -1 : 1;
-        } else {
-          state.sortKey = key;
-          state.sortDir = 1;
-        }
+        if (state.sortKey === key) state.sortDir = state.sortDir === 1 ? -1 : 1;
+        else { state.sortKey = key; state.sortDir = 1; }
         updateSortHeaders();
-        applyFilters();
+        applyExplorerFilters();
       });
     });
 
     $("prev-page").addEventListener("click", () => {
-      if (state.page > 0) {
-        state.page -= 1;
-        renderTable();
-      }
+      if (state.page > 0) { state.page -= 1; renderTable(); }
     });
     $("next-page").addEventListener("click", () => {
       const pages = Math.max(1, Math.ceil(state.filtered.length / state.pageSize));
-      if (state.page < pages - 1) {
-        state.page += 1;
-        renderTable();
-      }
+      if (state.page < pages - 1) { state.page += 1; renderTable(); }
     });
 
-    // Copy delegation: addresses, row copy buttons, API cards, base URL.
-    document.addEventListener("click", async (event) => {
-      const button = event.target.closest("[data-copy], [data-copy-url], [data-copy-target]");
-      if (!button) return;
-      let value = "";
-      if (button.dataset.copy) {
-        value = button.dataset.copy;
-      } else if (button.dataset.copyUrl) {
-        value = new URL(button.dataset.copyUrl, location.href).href;
-      } else if (button.dataset.copyTarget) {
-        const target = document.getElementById(button.dataset.copyTarget);
-        value = target ? target.textContent.trim() : "";
-      }
-      if (!value) return;
-      const ok = await copyText(value);
-      if (button.classList.contains("addr")) {
-        button.style.color = ok ? "var(--teal)" : "var(--red)";
-        setTimeout(() => { button.style.color = ""; }, 800);
-      } else {
-        flash(button, ok ? "Copied" : "Failed");
-      }
+    window.addEventListener("pspm:lang", () => {
+      renderStats();
+      buildSelectOptions();
+      renderBuilder();
+      renderCountries();
+      applyExplorerFilters();
     });
   }
 
@@ -404,27 +466,31 @@
   /* ------------------------------------------------------------------ */
 
   async function init() {
+    if (window.I18N) window.I18N.apply();
     bindEvents();
+    bindBuilder();
     try {
-      const [meta, countries, all] = await Promise.all([
+      const [meta, countries, all, catalog] = await Promise.all([
         fetchJSON("api/v1/meta.json"),
         fetchJSON("api/v1/countries.json"),
-        fetchJSON("api/v1/all.json")
+        fetchJSON("api/v1/all.json"),
+        fetchJSON("api/v1/catalog.json").catch(() => ({}))
       ]);
       state.meta = meta || {};
       state.countries = Array.isArray(countries) ? countries : [];
       state.all = Array.isArray(all) ? all : (all && Array.isArray(all.proxies) ? all.proxies : []);
+      state.catalog = (catalog && Array.isArray(catalog.countries)) ? catalog : { countries: state.countries };
 
       renderStats();
-      renderCountryOptions();
+      buildSelectOptions();
+      renderBuilder();
       renderCountries();
       await renderPoolCard();
       updateSortHeaders();
-      applyFilters();
+      applyExplorerFilters();
     } catch (error) {
       console.error(error);
-      $("updated-at").textContent = "data unavailable — run the update workflow";
-      $("footer-updated").textContent = "—";
+      $("updated-at").textContent = t("common.unavailable");
     }
   }
 

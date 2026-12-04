@@ -4,8 +4,8 @@
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>API Reference — {{SITE_TITLE}}</title>
-  <meta name="description" content="Static proxy API: JSON + TXT endpoints, country/type splits, 16 IP-routed pools." />
-  <meta name="theme-color" content="#070a12" />
+  <meta name="description" content="Static proxy API: JSON + TXT endpoints, protocol × country × type matrix, 16 IP-routed pools." />
+  <meta name="theme-color" content="#060910" />
   <link rel="icon" href="favicon.svg" type="image/svg+xml" />
   <link rel="stylesheet" href="assets/style.css" />
 </head>
@@ -15,42 +15,42 @@
 <header class="topbar">
   <a class="brand" href="./">
     <span class="brand-mark">P</span>
-    <span>ProxyScraper <b>ProMax</b></span>
+    <span>ProxyScraper <b>ProMax</b><small data-i18n="brand.tag">Proxy pool</small></span>
   </a>
   <nav class="nav" aria-label="Main">
-    <a href="index.html">Dashboard</a>
-    <a href="pool.html">My pool</a>
-    <a href="index.html#countries">Countries</a>
-    <a class="gh" href="{{REPO_URL}}" target="_blank" rel="noopener">GitHub ↗</a>
+    <a href="index.html" data-i18n="nav.dashboard">Dashboard</a>
+    <a href="index.html#builder" data-i18n="nav.explorer">Explorer</a>
+    <a href="pool.html" data-i18n="nav.pool">My pool</a>
+    <a class="gh" href="{{REPO_URL}}" target="_blank" rel="noopener" data-i18n="nav.github">GitHub</a>
+    <button class="lang-btn" id="lang-toggle" data-lang-switch title="Switch language">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.5 2.7 2.5 15.3 0 18M12 3c-2.5 2.7-2.5 15.3 0 18"/></svg>
+      <span>中文</span>
+    </button>
   </nav>
 </header>
 
 <main>
   <section class="hero api-hero">
     <div class="hero-copy">
-      <div class="eyebrow"><span class="dot"></span> STATIC API · NO KEY · CORS-FRIENDLY</div>
-      <h1>Read the pool.<br /><span class="grad">Any way you want.</span></h1>
-      <p class="lede">
-        Every scrape writes JSON and TXT snapshots to GitHub Pages. Filter by
-        country, residential / datacenter / mobile type, protocol, or let the
-        deterministic router pick a shard for your IP.
-      </p>
+      <div class="eyebrow"><span class="dot"></span> <span data-i18n="api.eyebrow">Static API</span></div>
+      <h1><span data-i18n="api.heroTitle1">Read the pool.</span><br /><span class="grad" data-i18n="api.heroTitle2">Any way you want.</span></h1>
+      <p class="lede" data-i18n="api.heroLede">Every scrape writes JSON and TXT snapshots to GitHub Pages.</p>
       <div class="base-box">
-        <span>Base URL</span>
+        <span data-i18n="api.baseUrl">Base URL</span>
         <code id="base-url">{{PAGES_URL}}/</code>
-        <button class="copy-btn" data-copy-target="base-url">Copy</button>
+        <button class="copy-btn" data-copy-target="base-url" data-i18n="common.copy">Copy</button>
       </div>
-      <p class="fine">Last generated: <code id="api-updated">{{GENERATED_AT}}</code></p>
+      <p class="fine"><span data-i18n="api.lastGen">Last generated</span>: <code id="api-updated">{{GENERATED_AT}}</code></p>
     </div>
     <aside class="hero-card">
-      <div class="card-top"><span class="card-label">QUICK START</span><span class="live-pill"><span class="pulse"></span> STATIC</span></div>
+      <div class="card-top"><span class="card-label" data-i18n="api.quickstart">Quick start</span><span class="live-pill"><span class="pulse"></span> API</span></div>
       <pre class="code small-code"><code>BASE="{{PAGES_URL}}"
 
 # all HTTP proxies
 curl -s "$BASE/api/v1/http.txt"
 
-# US residential proxies
-curl -s "$BASE/api/v1/country/US/residential.txt"
+# HTTP · US · residential  ← exact combo
+curl -s "$BASE/api/v1/country/US/http/residential.txt"
 
 # my routed pool
 curl -s "$BASE/api/v1/pools/07/all.txt"</code></pre>
@@ -59,79 +59,80 @@ curl -s "$BASE/api/v1/pools/07/all.txt"</code></pre>
   </section>
 
   <section class="panel">
-    <div class="panel-head"><div><h2>Global endpoints</h2><p>Whole validated pool.</p></div></div>
+    <div class="panel-head"><div><h2 data-i18n="api.global">Global endpoints</h2><p data-i18n="api.globalSub">Whole validated pool.</p></div></div>
     <div class="table-wrap">
       <table class="endpoint-table">
-        <thead><tr><th>Path</th><th>Format</th><th>Description</th><th></th></tr></thead>
+        <thead><tr><th data-i18n="api.path">Path</th><th data-i18n="api.format">Format</th><th data-i18n="api.description">Description</th><th></th></tr></thead>
         <tbody>
-          <tr><td><code>api/v1/meta.json</code></td><td>JSON</td><td>Counts, protocols, kinds, pools, source stats.</td><td><button class="copy-btn" data-copy-path="api/v1/meta.json">Copy</button></td></tr>
-          <tr><td><code>api/v1/all.json</code></td><td>JSON</td><td>Full proxy objects with geo, ASN, kind, speed and pool.</td><td><button class="copy-btn" data-copy-path="api/v1/all.json">Copy</button></td></tr>
-          <tr><td><code>api/v1/all.txt</code></td><td>TXT</td><td><code>protocol://ip:port</code>, fastest first.</td><td><button class="copy-btn" data-copy-path="api/v1/all.txt">Copy</button></td></tr>
-          <tr><td><code>api/v1/all_ipport.txt</code></td><td>TXT</td><td>Unique <code>ip:port</code> (protocols collapsed).</td><td><button class="copy-btn" data-copy-path="api/v1/all_ipport.txt">Copy</button></td></tr>
-          <tr><td><code>api/v1/http.txt</code></td><td>TXT</td><td>HTTP proxies, <code>ip:port</code>.</td><td><button class="copy-btn" data-copy-path="api/v1/http.txt">Copy</button></td></tr>
-          <tr><td><code>api/v1/https.txt</code></td><td>TXT</td><td>HTTPS / CONNECT proxies.</td><td><button class="copy-btn" data-copy-path="api/v1/https.txt">Copy</button></td></tr>
-          <tr><td><code>api/v1/socks4.txt</code></td><td>TXT</td><td>SOCKS4 proxies.</td><td><button class="copy-btn" data-copy-path="api/v1/socks4.txt">Copy</button></td></tr>
-          <tr><td><code>api/v1/socks5.txt</code></td><td>TXT</td><td>SOCKS5 proxies.</td><td><button class="copy-btn" data-copy-path="api/v1/socks5.txt">Copy</button></td></tr>
-          <tr><td><code>api/v1/top.json</code></td><td>JSON</td><td>100 fastest proxies.</td><td><button class="copy-btn" data-copy-path="api/v1/top.json">Copy</button></td></tr>
-          <tr><td><code>api/v1/random.json</code></td><td>JSON</td><td>200 random proxies per build.</td><td><button class="copy-btn" data-copy-path="api/v1/random.json">Copy</button></td></tr>
-          <tr><td><code>api/v1/countries.json</code></td><td>JSON</td><td>Country summary with per-kind counts.</td><td><button class="copy-btn" data-copy-path="api/v1/countries.json">Copy</button></td></tr>
-          <tr><td><code>api/v1/sources.json</code></td><td>JSON</td><td>Per-source fetch stats and parse counts.</td><td><button class="copy-btn" data-copy-path="api/v1/sources.json">Copy</button></td></tr>
-          <tr><td><code>api/v1/schema.json</code></td><td>JSON</td><td>Field schema and routing formula.</td><td><button class="copy-btn" data-copy-path="api/v1/schema.json">Copy</button></td></tr>
+          <tr><td><code>api/v1/meta.json</code></td><td>JSON</td><td>Counts, protocols, kinds, pools, source stats.</td><td><button class="copy-btn" data-copy-path="api/v1/meta.json" data-i18n="common.copy">Copy</button></td></tr>
+          <tr><td><code>api/v1/catalog.json</code></td><td>JSON</td><td>Every facet count (protocol/country/type/speed) for building combinations.</td><td><button class="copy-btn" data-copy-path="api/v1/catalog.json" data-i18n="common.copy">Copy</button></td></tr>
+          <tr><td><code>api/v1/all.json</code></td><td>JSON</td><td>Full proxy objects with geo, ASN, kind, speed and pool.</td><td><button class="copy-btn" data-copy-path="api/v1/all.json" data-i18n="common.copy">Copy</button></td></tr>
+          <tr><td><code>api/v1/all.txt</code></td><td>TXT</td><td><code>protocol://ip:port</code>, fastest first.</td><td><button class="copy-btn" data-copy-path="api/v1/all.txt" data-i18n="common.copy">Copy</button></td></tr>
+          <tr><td><code>api/v1/all_ipport.txt</code></td><td>TXT</td><td>Unique <code>ip:port</code> (protocols collapsed).</td><td><button class="copy-btn" data-copy-path="api/v1/all_ipport.txt" data-i18n="common.copy">Copy</button></td></tr>
+          <tr><td><code>api/v1/http.txt</code></td><td>TXT</td><td>HTTP proxies, <code>ip:port</code>.</td><td><button class="copy-btn" data-copy-path="api/v1/http.txt" data-i18n="common.copy">Copy</button></td></tr>
+          <tr><td><code>api/v1/https.txt</code></td><td>TXT</td><td>HTTPS / CONNECT-capable proxies.</td><td><button class="copy-btn" data-copy-path="api/v1/https.txt" data-i18n="common.copy">Copy</button></td></tr>
+          <tr><td><code>api/v1/socks4.txt</code></td><td>TXT</td><td>SOCKS4 proxies.</td><td><button class="copy-btn" data-copy-path="api/v1/socks4.txt" data-i18n="common.copy">Copy</button></td></tr>
+          <tr><td><code>api/v1/socks5.txt</code></td><td>TXT</td><td>SOCKS5 proxies.</td><td><button class="copy-btn" data-copy-path="api/v1/socks5.txt" data-i18n="common.copy">Copy</button></td></tr>
+          <tr><td><code>api/v1/top.json</code></td><td>JSON</td><td>100 fastest proxies.</td><td><button class="copy-btn" data-copy-path="api/v1/top.json" data-i18n="common.copy">Copy</button></td></tr>
+          <tr><td><code>api/v1/random.json</code></td><td>JSON</td><td>200 random proxies per build.</td><td><button class="copy-btn" data-copy-path="api/v1/random.json" data-i18n="common.copy">Copy</button></td></tr>
+          <tr><td><code>api/v1/countries.json</code></td><td>JSON</td><td>Country summary with per-kind counts and a protocol×type matrix.</td><td><button class="copy-btn" data-copy-path="api/v1/countries.json" data-i18n="common.copy">Copy</button></td></tr>
+          <tr><td><code>api/v1/schema.json</code></td><td>JSON</td><td>Field schema, path templates and routing formula.</td><td><button class="copy-btn" data-copy-path="api/v1/schema.json" data-i18n="common.copy">Copy</button></td></tr>
         </tbody>
       </table>
     </div>
   </section>
 
   <section class="panel">
-    <div class="panel-head"><div><h2>Type endpoints</h2><p>Residential, datacenter and mobile splits.</p></div></div>
+    <div class="panel-head"><div><h2 data-i18n="api.matrix">Matrix endpoints</h2><p data-i18n="api.matrixSub">Any protocol × country × type combination.</p></div><a class="btn ghost small" href="index.html#builder" data-i18n="hero.find">Open the builder</a></div>
     <div class="api-grid">
-      <div class="api-card"><div class="api-top"><code>type/residential.txt</code><button class="copy-btn" data-copy-path="api/v1/type/residential.txt">Copy</button></div><p>Home / ISP broadband. <code>residential.json</code> for metadata.</p></div>
-      <div class="api-card"><div class="api-top"><code>type/datacenter.txt</code><button class="copy-btn" data-copy-path="api/v1/type/datacenter.txt">Copy</button></div><p>Hosting / cloud ASNs. <code>datacenter.json</code> for metadata.</p></div>
-      <div class="api-card"><div class="api-top"><code>type/mobile.txt</code><button class="copy-btn" data-copy-path="api/v1/type/mobile.txt">Copy</button></div><p>Cellular carriers. <code>mobile.json</code> for metadata.</p></div>
-      <div class="api-card"><div class="api-top"><code>type/unknown.txt</code><button class="copy-btn" data-copy-path="api/v1/type/unknown.txt">Copy</button></div><p>Unclassified IPs (geo lookup unavailable).</p></div>
-      <div class="api-card"><div class="api-top"><code>fast.txt</code><button class="copy-btn" data-copy-path="api/v1/fast.txt">Copy</button></div><p>Validated under 1000 ms.</p></div>
-      <div class="api-card"><div class="api-top"><code>elite.txt</code><button class="copy-btn" data-copy-path="api/v1/anonymity/elite.txt">Copy</button></div><p>No client IP / proxy headers leaked.</p></div>
+      <div class="api-card"><div class="api-top"><code>country/US/http/residential.txt</code><button class="copy-btn" data-copy-path="api/v1/country/US/http/residential.txt" data-i18n="common.copy">Copy</button></div><p>HTTP · US · residential — the classic fine-grained query.</p></div>
+      <div class="api-card"><div class="api-top"><code>country/DE/socks5/datacenter.txt</code><button class="copy-btn" data-copy-path="api/v1/country/DE/socks5/datacenter.txt" data-i18n="common.copy">Copy</button></div><p>SOCKS5 · Germany · datacenter.</p></div>
+      <div class="api-card"><div class="api-top"><code>type/residential/http.txt</code><button class="copy-btn" data-copy-path="api/v1/type/residential/http.txt" data-i18n="common.copy">Copy</button></div><p>All residential HTTP, any country.</p></div>
+      <div class="api-card"><div class="api-top"><code>type/mobile/socks5.txt</code><button class="copy-btn" data-copy-path="api/v1/type/mobile/socks5.txt" data-i18n="common.copy">Copy</button></div><p>All mobile SOCKS5.</p></div>
+      <div class="api-card"><div class="api-top"><code>country/CN/mobile.txt</code><button class="copy-btn" data-copy-path="api/v1/country/CN/mobile.txt" data-i18n="common.copy">Copy</button></div><p>China mobile proxies, any protocol.</p></div>
+      <div class="api-card"><div class="api-top"><code>anonymity/elite/https.txt</code><button class="copy-btn" data-copy-path="api/v1/anonymity/elite/https.txt" data-i18n="common.copy">Copy</button></div><p>Elite https-capable proxies.</p></div>
     </div>
+    <pre class="code small-code" style="margin-top:14px"><code># Generic matrix pattern
+api/v1/country/{CC}/{proto}/{kind}.txt   # CC=US,DE,CN…  proto=http|https|socks4|socks5  kind=residential|datacenter|mobile|unknown
+api/v1/type/{kind}/{proto}.txt
+api/v1/country/{CC}/{proto}.txt
+api/v1/country/{CC}/{kind}.txt</code></pre>
   </section>
 
   <section class="panel">
-    <div class="panel-head"><div><h2>Country endpoints</h2><p>Pattern: <code>api/v1/country/{CC}/…</code></p></div><a class="btn ghost small" href="api/v1/countries.json">Browse countries</a></div>
+    <div class="panel-head"><div><h2 data-i18n="api.country">Country endpoints</h2><p><span data-i18n="api.countrySub">Pattern</span>: <code>api/v1/country/{CC}/…</code></p></div><a class="btn ghost small" href="api/v1/countries.json" data-i18n="api.browse">Browse countries</a></div>
     <div class="table-wrap">
       <table class="endpoint-table">
-        <thead><tr><th>Path</th><th>Format</th><th>Description</th><th></th></tr></thead>
+        <thead><tr><th data-i18n="api.path">Path</th><th data-i18n="api.format">Format</th><th data-i18n="api.description">Description</th><th></th></tr></thead>
         <tbody>
-          <tr><td><code>api/v1/country/US.json</code></td><td>JSON</td><td>All US proxies with full metadata.</td><td><button class="copy-btn" data-copy-path="api/v1/country/US.json">Copy</button></td></tr>
-          <tr><td><code>api/v1/country/US.txt</code></td><td>TXT</td><td>US proxies as <code>protocol://ip:port</code>.</td><td><button class="copy-btn" data-copy-path="api/v1/country/US.txt">Copy</button></td></tr>
-          <tr><td><code>api/v1/country/US/http.txt</code></td><td>TXT</td><td>US HTTP only.</td><td><button class="copy-btn" data-copy-path="api/v1/country/US/http.txt">Copy</button></td></tr>
-          <tr><td><code>api/v1/country/US/socks5.txt</code></td><td>TXT</td><td>US SOCKS5 only.</td><td><button class="copy-btn" data-copy-path="api/v1/country/US/socks5.txt">Copy</button></td></tr>
-          <tr><td><code>api/v1/country/US/residential.txt</code></td><td>TXT</td><td>US residential / home broadband.</td><td><button class="copy-btn" data-copy-path="api/v1/country/US/residential.txt">Copy</button></td></tr>
-          <tr><td><code>api/v1/country/US/datacenter.txt</code></td><td>TXT</td><td>US datacenter / hosting.</td><td><button class="copy-btn" data-copy-path="api/v1/country/US/datacenter.txt">Copy</button></td></tr>
-          <tr><td><code>api/v1/country/US/mobile.txt</code></td><td>TXT</td><td>US mobile / cellular.</td><td><button class="copy-btn" data-copy-path="api/v1/country/US/mobile.txt">Copy</button></td></tr>
+          <tr><td><code>api/v1/country/US.json</code></td><td>JSON</td><td>All US proxies with full metadata.</td><td><button class="copy-btn" data-copy-path="api/v1/country/US.json" data-i18n="common.copy">Copy</button></td></tr>
+          <tr><td><code>api/v1/country/US.txt</code></td><td>TXT</td><td>US proxies as <code>protocol://ip:port</code>.</td><td><button class="copy-btn" data-copy-path="api/v1/country/US.txt" data-i18n="common.copy">Copy</button></td></tr>
+          <tr><td><code>api/v1/country/US/http.txt</code></td><td>TXT</td><td>US HTTP only.</td><td><button class="copy-btn" data-copy-path="api/v1/country/US/http.txt" data-i18n="common.copy">Copy</button></td></tr>
+          <tr><td><code>api/v1/country/US/residential.txt</code></td><td>TXT</td><td>US residential.</td><td><button class="copy-btn" data-copy-path="api/v1/country/US/residential.txt" data-i18n="common.copy">Copy</button></td></tr>
+          <tr><td><code>api/v1/country/US/http/residential.txt</code></td><td>TXT</td><td>US HTTP residential (matrix leaf).</td><td><button class="copy-btn" data-copy-path="api/v1/country/US/http/residential.txt" data-i18n="common.copy">Copy</button></td></tr>
+          <tr><td><code>api/v1/country/US/socks5/datacenter.txt</code></td><td>TXT</td><td>US SOCKS5 datacenter.</td><td><button class="copy-btn" data-copy-path="api/v1/country/US/socks5/datacenter.txt" data-i18n="common.copy">Copy</button></td></tr>
         </tbody>
       </table>
     </div>
   </section>
 
   <section class="panel">
-    <div class="panel-head"><div><h2>Pool endpoints</h2><p>{{POOL_COUNT}} deterministic shards. Different client IPs get different pools.</p></div><a class="btn ghost small" href="api/v1/pools.json">pools.json</a></div>
+    <div class="panel-head"><div><h2 data-i18n="api.pools">Pool endpoints</h2><p data-i18n="api.poolsSub">Deterministic shards.</p></div><a class="btn ghost small" href="api/v1/pools.json">pools.json</a></div>
     <div class="table-wrap">
       <table class="endpoint-table">
-        <thead><tr><th>Path</th><th>Format</th><th>Description</th><th></th></tr></thead>
+        <thead><tr><th data-i18n="api.path">Path</th><th data-i18n="api.format">Format</th><th data-i18n="api.description">Description</th><th></th></tr></thead>
         <tbody>
-          <tr><td><code>api/v1/pools.json</code></td><td>JSON</td><td>All pool counts, kinds and protocols.</td><td><button class="copy-btn" data-copy-path="api/v1/pools.json">Copy</button></td></tr>
-          <tr><td><code>api/v1/pools/00.json</code></td><td>JSON</td><td>Full metadata for pool 00.</td><td><button class="copy-btn" data-copy-path="api/v1/pools/00.json">Copy</button></td></tr>
-          <tr><td><code>api/v1/pools/00/all.txt</code></td><td>TXT</td><td>Pool 00 as <code>protocol://ip:port</code>.</td><td><button class="copy-btn" data-copy-path="api/v1/pools/00/all.txt">Copy</button></td></tr>
-          <tr><td><code>api/v1/pools/00/http.txt</code></td><td>TXT</td><td>Pool 00 HTTP only.</td><td><button class="copy-btn" data-copy-path="api/v1/pools/00/http.txt">Copy</button></td></tr>
-          <tr><td><code>api/v1/pools/00/socks5.txt</code></td><td>TXT</td><td>Pool 00 SOCKS5 only.</td><td><button class="copy-btn" data-copy-path="api/v1/pools/00/socks5.txt">Copy</button></td></tr>
-          <tr><td><code>api/v1/pools/00/residential.txt</code></td><td>TXT</td><td>Pool 00 residential.</td><td><button class="copy-btn" data-copy-path="api/v1/pools/00/residential.txt">Copy</button></td></tr>
-          <tr><td><code>api/v1/pools/00/datacenter.txt</code></td><td>TXT</td><td>Pool 00 datacenter.</td><td><button class="copy-btn" data-copy-path="api/v1/pools/00/datacenter.txt">Copy</button></td></tr>
+          <tr><td><code>api/v1/pools.json</code></td><td>JSON</td><td>All pool counts, kinds and protocols.</td><td><button class="copy-btn" data-copy-path="api/v1/pools.json" data-i18n="common.copy">Copy</button></td></tr>
+          <tr><td><code>api/v1/pools/00.json</code></td><td>JSON</td><td>Full metadata for pool 00.</td><td><button class="copy-btn" data-copy-path="api/v1/pools/00.json" data-i18n="common.copy">Copy</button></td></tr>
+          <tr><td><code>api/v1/pools/00/all.txt</code></td><td>TXT</td><td>Pool 00 as <code>protocol://ip:port</code>.</td><td><button class="copy-btn" data-copy-path="api/v1/pools/00/all.txt" data-i18n="common.copy">Copy</button></td></tr>
+          <tr><td><code>api/v1/pools/00/http/residential.txt</code></td><td>TXT</td><td>Pool 00 HTTP residential (matrix leaf).</td><td><button class="copy-btn" data-copy-path="api/v1/pools/00/http/residential.txt" data-i18n="common.copy">Copy</button></td></tr>
         </tbody>
       </table>
     </div>
   </section>
 
   <section class="panel">
-    <div class="panel-head"><div><h2>Routing</h2><p>Deterministic, stateless, identical across Python / JS / Worker.</p></div></div>
+    <div class="panel-head"><div><h2 data-i18n="api.routing">Routing</h2><p data-i18n="api.routingSub">Deterministic, stateless.</p></div></div>
     <pre class="code"><code>def fnv1a(value: str) -&gt; int:
     h = 2166136261
     for byte in value.encode():
@@ -141,16 +142,10 @@ curl -s "$BASE/api/v1/pools/07/all.txt"</code></pre>
 
 pool = fnv1a(client_ip) % {{POOL_COUNT}}
 url  = f"api/v1/pools/{pool:02d}/all.txt"</code></pre>
-    <p class="fine">
-      Proxy assignment uses the same hash on <code>ip:port</code>, so each pool is a stable,
-      well-mixed shard. Override the client key with <code>?key=anything</code> on the pool page.
-      The optional Cloudflare Worker (<code>worker/pool-router.js</code>) uses
-      <code>CF-Connecting-IP</code> to do the same server-side.
-    </p>
   </section>
 
   <section class="panel">
-    <div class="panel-head"><div><h2>JSON shape</h2><p>One object per proxy in <code>all.json</code> / country / pool JSON.</p></div></div>
+    <div class="panel-head"><div><h2 data-i18n="api.shape">JSON shape</h2><p data-i18n="api.shapeSub">One object per proxy.</p></div></div>
     <pre class="code"><code>{
   "ip": "203.0.113.10",
   "port": 8080,
@@ -184,9 +179,9 @@ url  = f"api/v1/pools/{pool:02d}/all.txt"</code></pre>
     <b>ProxyScraper ProMax</b> · <span id="footer-updated">—</span>
   </div>
   <div class="footer-links">
-    <a href="index.html">Dashboard</a>
-    <a href="pool.html">Pool router</a>
-    <a href="{{REPO_URL}}" target="_blank" rel="noopener">GitHub</a>
+    <a href="index.html" data-i18n="nav.dashboard">Dashboard</a>
+    <a href="pool.html" data-i18n="nav.pool">My pool</a>
+    <a href="{{REPO_URL}}" target="_blank" rel="noopener" data-i18n="nav.github">GitHub</a>
   </div>
 </footer>
 
@@ -197,6 +192,11 @@ url  = f"api/v1/pools/{pool:02d}/all.txt"</code></pre>
     generatedAt: "{{GENERATED_AT}}"
   };
 </script>
+<script src="assets/i18n.js"></script>
+<script src="assets/ui.js"></script>
 <script src="assets/api-page.js"></script>
+<script>
+  document.getElementById("lang-toggle").addEventListener("click", () => I18N.toggle());
+</script>
 </body>
 </html>

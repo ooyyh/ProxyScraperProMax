@@ -35,20 +35,12 @@
     const original = button.dataset.original || button.textContent;
     button.dataset.original = original;
     button.textContent = text;
-    setTimeout(() => { button.textContent = original; }, 1500);
-  }
-
-  function formatDate(value) {
-    if (!value) return "—";
-    const date = new Date(value);
-    if (Number.isNaN(date.getTime())) return value;
-    return date.toLocaleString(undefined, {
-      year: "numeric", month: "short", day: "2-digit",
-      hour: "2-digit", minute: "2-digit"
-    });
+    clearTimeout(button._flashTimer);
+    button._flashTimer = setTimeout(() => { button.textContent = original; }, 1500);
   }
 
   async function init() {
+    if (window.I18N) window.I18N.apply();
     const base = baseUrl();
     $("base-url").textContent = base;
 
@@ -56,26 +48,22 @@
       const response = await fetch("api/v1/meta.json", { cache: "no-store" });
       if (response.ok) {
         const meta = await response.json();
-        $("api-updated").textContent = formatDate(meta.generated_at);
-        $("footer-updated").textContent = formatDate(meta.generated_at);
+        const when = PSPM.formatDate(meta.generated_at, window.I18N ? window.I18N.lang : "en");
+        $("api-updated").textContent = when;
+        $("footer-updated").textContent = when;
       }
     } catch (e) {
       $("footer-updated").textContent = "—";
     }
 
+    // Endpoint copy buttons (absolute URLs).
     document.addEventListener("click", async (event) => {
-      const button = event.target.closest("[data-copy-path], [data-copy-target]");
+      const button = event.target.closest("[data-copy-path]");
       if (!button) return;
-      let value = "";
-      if (button.dataset.copyPath) {
-        value = absolute(button.dataset.copyPath);
-      } else if (button.dataset.copyTarget) {
-        const target = document.getElementById(button.dataset.copyTarget);
-        value = target ? target.textContent.trim() : "";
-      }
-      if (!value) return;
+      const value = absolute(button.dataset.copyPath);
       const ok = await copyText(value);
-      flash(button, ok ? "Copied" : "Failed");
+      flash(button, ok ? (window.I18N ? window.I18N.t("common.copied") : "Copied")
+                       : (window.I18N ? window.I18N.t("common.failed") : "Failed"));
     });
   }
 
