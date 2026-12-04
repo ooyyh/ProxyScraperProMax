@@ -1,0 +1,135 @@
+name: Update Proxy Pool & Deploy Pages
+
+on:
+  schedule:
+    # Every 3 hours at :23 UTC
+    - cron: "23 */3 * * *"
+  workflow_dispatch:
+    inputs:
+      max_candidates:
+        description: "Max candidate proxies to validate"
+        required: false
+        default: "20000"
+        type: string
+      max_alive:
+        description: "Max alive proxies to keep"
+        required: false
+        default: "5000"
+        type: string
+      max_geo:
+        description: "Max new geo lookups per run"
+        required: false
+        default: "6000"
+        type: string
+      provider_sample:
+        description: "FOFA provider pages sampled this run"
+        required: false
+        default: "150"
+        type: string
+      skip_geo:
+        description: "Skip geo enrichment"
+        required: false
+        default: false
+        type: boolean
+  push:
+    branches: [main]
+    paths:
+      - "src/**"
+      - "web/**"
+      - "data/seeds/**"
+      - "config.yaml"
+      - "requirements.txt"
+      - ".github/workflows/update.yml"
+
+permissions:
+  contents: write
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+env:
+  PYTHON_VERSION: "3.11"
+  PYTHONUNBUFFERED: "1"
+  TZ: "UTC"
+
+jobs:
+  build:
+    name: Scrape, validate, export & deploy
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "${{ env.PYTHON_VERSION }}"
+          cache: "pip"
+
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt
+
+      - name: Restore runtime cache (geo + previous alive)
+        uses: actions/cache@v4
+        with:
+          path: |
+            data/geo_cache.json
+            data/last_alive.json
+          key: pspm-state-${{ github.run_id }}
+          restore-keys: |
+            pspm-state-
+
+      - name: Run ProxyScraper ProMax
+        run: |
+          python -m src.main --config config.yaml \
+            --max-candidates "${{ github.event.inputs.max_candidates || '20000' }}" \
+            --max-alive "${{ github.event.inputs.max_alive || '5000' }}" \
+            --max-geo "${{ github.event.inputs.max_geo || '6000' }}" \
+            --provider-sample "${{ github.event.inputs.provider_sample || '150' }}" \
+            ${{ (github.event.inputs.skip_geo || 'false') == 'true' && '--skip-geo' || '' }}
+        env:
+          GITHUB_ACTIONS: "1"
+
+      - name: Commit state
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add README.md data/state.json || true
+          if git diff --cached --quiet; then
+            echo "No state changes to commit."
+          else
+            git commit -m "chore: proxy pool update $(date -u +%Y-%m-%dT%H:%MZ)"
+            git pull --rebase origin main || true
+            git push origin HEAD:main
+          fi
+
+      - name: Configure GitHub Pages
+        uses: actions/configure-pages@v5
+        with:
+          enablement: true
+
+      - name: Upload Pages artifact
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: docs
+
+  deploy:
+    name: Deploy GitHub Pages
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Deploy
+        id: deployment
+        uses: actions/deploy-pages@v4

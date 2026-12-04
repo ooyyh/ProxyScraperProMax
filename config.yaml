@@ -1,0 +1,70 @@
+# ProxyScraper ProMax — runtime configuration
+# All values can be overridden from the CLI (see `python -m src.main --help`).
+
+# Network
+fetch_timeout: 15          # seconds per source request
+validate_timeout: 6        # seconds per proxy validation
+precheck_timeout: 3        # seconds for the TCP reachability pre-check
+
+# Concurrency
+fetch_concurrency: 100
+precheck_concurrency: 1000
+validate_concurrency: 600
+socks_concurrency: 180
+
+# Candidate limits
+max_candidates: 20000      # unique proxies handed to the validator
+max_alive: 5000            # keep at most this many alive proxies
+max_per_source: 5000       # cap parsed proxies from a single source
+
+# Validation
+precheck: true
+judge_urls:
+  - "http://checkip.amazonaws.com"
+  - "http://httpbin.org/ip"
+  - "http://ip-api.com/json"
+https_judge_urls:
+  - "https://icanhazip.com"
+anonymity: true
+check_https: true
+
+# Geo / type classification
+geo:
+  enabled: true
+  cache_ttl_days: 7
+  batch_size: 100
+  max_per_run: 6000
+
+# Pool routing
+pools:
+  count: 16
+
+# Source groups
+sources:
+  public: true
+  fofa_endpoints: true
+  fofa_api_catalog: true
+  fofa_pool_hosts: true
+  fofa_providers: true
+  fofa_subscriptions: false
+  fofa_samples: true
+
+# FOFA sampling per run
+fofa:
+  endpoint_limit: 250
+  api_catalog_limit: 300
+  pool_host_limit: 400
+  provider_sample: 150
+  subscription_limit: 60
+  sample_limit: 2000
+
+# Output
+output:
+  docs_dir: docs
+  data_dir: data
+  seeds_dir: data/seeds
+  site_title: "ProxyScraper ProMax"
+  repo_url: "https://github.com/ooyyh/ProxyScraperProMax"
+
+# Merge alive proxies from the previous run (when data/last_alive.json exists)
+include_previous: true

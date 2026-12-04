@@ -1,0 +1,173 @@
+"""Proxy data model and shared constants."""
+
+from __future__ import annotations
+
+from dataclasses import dataclass, field
+
+KIND_RESIDENTIAL = "residential"
+KIND_DATACENTER = "datacenter"
+KIND_MOBILE = "mobile"
+KIND_UNKNOWN = "unknown"
+
+KINDS = [KIND_RESIDENTIAL, KIND_DATACENTER, KIND_MOBILE, KIND_UNKNOWN]
+PROTOCOLS = ["http", "https", "socks4", "socks5"]
+ANONYMITY_LEVELS = ["elite", "anonymous", "transparent", "unknown"]
+
+
+@dataclass
+class Proxy:
+    ip: str
+    port: int
+    protocol: str
+    source: str = ""
+    sources: list[str] = field(default_factory=list)
+
+    # Geo / ownership
+    country: str = ""
+    country_code: str = ""
+    city: str = ""
+    isp: str = ""
+    org: str = ""
+    asn: str = ""
+    asname: str = ""
+    hosting: bool | None = None
+    mobile: bool = False
+    proxy_flag: bool = False
+
+    # Classification
+    kind: str = KIND_UNKNOWN
+    anonymity: str = "unknown"
+
+    # Health
+    speed_ms: float = 0.0
+    speed_tier: str = "unknown"
+    is_alive: bool = False
+    last_checked: str = ""
+    https_capable: bool = False
+
+    # Pool routing
+    pool: int = 0
+
+    # Metadata supplied by the source (used when geo lookup is unavailable)
+    meta_country_code: str = ""
+    meta_country: str = ""
+    meta_city: str = ""
+    meta_org: str = ""
+    meta_isp: str = ""
+    meta_asn: str = ""
+
+    @property
+    def address(self) -> str:
+        return f"{self.ip}:{self.port}"
+
+    @property
+    def url(self) -> str:
+        return f"{self.protocol}://{self.ip}:{self.port}"
+
+    @property
+    def key(self) -> tuple[str, int, str]:
+        return (self.ip, self.port, self.protocol)
+
+    def add_source(self, name: str) -> None:
+        if not name:
+            return
+        if not self.sources:
+            if self.source:
+                self.sources.append(self.source)
+            else:
+                self.source = name
+        if name not in self.sources:
+            self.sources.append(name)
+
+    def merge_meta(self, other: "Proxy") -> None:
+        for attr in (
+            "country", "country_code", "city", "isp", "org", "asn", "asname",
+            "meta_country_code", "meta_country", "meta_city", "meta_org",
+            "meta_isp", "meta_asn",
+        ):
+            if not getattr(self, attr) and getattr(other, attr):
+                setattr(self, attr, getattr(other, attr))
+        if self.hosting is None and other.hosting is not None:
+            self.hosting = other.hosting
+        if not self.mobile and other.mobile:
+            self.mobile = other.mobile
+        if self.anonymity == "unknown" and other.anonymity != "unknown":
+            self.anonymity = other.anonymity
+
+    def finalize(self) -> None:
+        """Normalize country codes and derive the speed tier."""
+        cc = (self.country_code or self.meta_country_code or "").strip().upper()
+        self.country_code = cc if len(cc) == 2 and cc.isalpha() else "ZZ"
+        if not self.country:
+            self.country = self.meta_country or ("Unknown" if self.country_code == "ZZ" else self.country_code)
+        if not self.city:
+            self.city = self.meta_city
+        if not self.org:
+            self.org = self.meta_org
+        if not self.isp:
+            self.isp = self.meta_isp
+        if not self.asn:
+            self.asn = self.meta_asn
+
+        if self.speed_ms and self.speed_ms > 0:
+            if self.speed_ms < 1000:
+                self.speed_tier = "fast"
+            elif self.speed_ms < 3000:
+                self.speed_tier = "medium"
+            else:
+                self.speed_tier = "slow"
+        else:
+            self.speed_tier = "unknown"
+
+        if self.protocol == "https":
+            self.https_capable = True
+
+    def to_dict(self) -> dict:
+        return {
+            "ip": self.ip,
+            "port": self.port,
+            "protocol": self.protocol,
+            "address": self.address,
+            "country": self.country,
+            "country_code": self.country_code,
+            "city": self.city,
+            "isp": self.isp,
+            "org": self.org,
+            "asn": self.asn,
+            "asname": self.asname,
+            "kind": self.kind,
+            "hosting": self.hosting,
+            "mobile": self.mobile,
+            "proxy_flag": self.proxy_flag,
+            "anonymity": self.anonymity,
+            "speed_ms": round(self.speed_ms, 1),
+            "speed_tier": self.speed_tier,
+            "last_checked": self.last_checked,
+            "https_capable": self.https_capable,
+            "pool": self.pool,
+            "sources": self.sources or ([self.source] if self.source else []),
+        }
+
+    @classmethod
+    def from_dict(cls, data: dict) -> "Proxy":
+        proxy = cls(
+            ip=data.get("ip", ""),
+            port=int(data.get("port", 0)),
+            protocol=data.get("protocol", "http"),
+            source=(data.get("sources") or [""])[0] if data.get("sources") else "",
+            sources=list(data.get("sources") or []),
+        )
+        for attr in (
+            "country", "country_code", "city", "isp", "org", "asn", "asname",
+            "kind", "anonymity", "speed_tier", "last_checked",
+        ):
+            if attr in data and data[attr] is not None:
+                setattr(proxy, attr, data[attr])
+        proxy.hosting = data.get("hosting")
+        proxy.mobile = bool(data.get("mobile", False))
+        proxy.proxy_flag = bool(data.get("proxy_flag", False))
+        proxy.speed_ms = float(data.get("speed_ms", 0) or 0)
+        proxy.is_alive = bool(data.get("is_alive", True))
+        proxy.https_capable = bool(data.get("https_capable", False))
+        proxy.pool = int(data.get("pool", 0) or 0)
+        return proxy

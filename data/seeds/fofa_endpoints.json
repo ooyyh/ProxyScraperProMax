@@ -1,0 +1,470 @@
+[
+ {
+  "url": "https://proxy-scraper.de/proxies.csv",
+  "protocol_hint": "auto",
+  "origin": "fofa-endpoint",
+  "note": "proxy-scraper.de"
+ },
+ {
+  "url": "https://proxy-scraper.de/all.txt",
+  "protocol_hint": "auto",
+  "origin": "fofa-endpoint",
+  "note": "proxy-scraper.de"
+ },
+ {
+  "url": "https://proxy-scraper.de/http.txt",
+  "protocol_hint": "auto",
+  "origin": "fofa-endpoint",
+  "note": "proxy-scraper.de"
+ },
+ {
+  "url": "https://proxy-scraper.de/socks4.txt",
+  "protocol_hint": "socks4",
+  "origin": "fofa-endpoint",
+  "note": "proxy-scraper.de"
+ },
+ {
+  "url": "https://proxy-scraper.de/socks5.txt",
+  "protocol_hint": "socks5",
+  "origin": "fofa-endpoint",
+  "note": "proxy-scraper.de"
+ },
+ {
+  "url": "https://proxylistapi.xyz/api/v1/proxies?protocol=http&amp;limit=20",
+  "protocol_hint": "auto",
+  "origin": "fofa-endpoint",
+  "note": "proxylistapi.xyz"
+ },
+ {
+  "url": "http://pubproxy.com/api/proxy",
+  "protocol_hint": "auto",
+  "origin": "fofa-endpoint",
+  "note": "45.33.17.127"
+ },
+ {
+  "url": "http://pubproxy.com/api/proxy?api=123",
+  "protocol_hint": "auto",
+  "origin": "fofa-endpoint",
+  "note": "45.33.17.127"
+ },
+ {
+  "url": "http://pubproxy.com/api/proxy?format=json",
+  "protocol_hint": "auto",
+  "origin": "fofa-endpoint",
+  "note": "45.33.17.127"
+ },
+ {
+  "url": "http://pubproxy.com/api/proxy?level=anonymous",
+  "protocol_hint": "auto",
+  "origin": "fofa-endpoint",
+  "note": "45.33.17.127"
+ },
+ {
+  "url": "http://pubproxy.com/api/proxy?type=http",
+  "protocol_hint": "auto",
+  "origin": "fofa-endpoint",
+  "note": "45.33.17.127"
+ },
+ {
+  "url": "https://live.bdixbd.net/api/proxy/stream.m3u8?url=https://yowaimo.in/Sflex-ArtlPVT0719/STAR_G",
+  "protocol_hint": "auto",
+  "origin": "fofa-endpoint",
+  "note": "dmkb.bd"
+ },
+ {
+  "url": "https://live.bdixbd.net/api/proxy/stream.m3u8?url=https://yowaimo.in/Sflex-ArtlPVT0719/STAR_P",
+  "protocol_hint": "auto",
+  "origin": "fofa-endpoint",
+  "note": "dmkb.bd"
+ },
+ {
+  "url": "https://live.bdixbd.net/api/proxy/stream.m3u8?url=http%3A%2F%2F103.114.11.37%3A8081%2FJalsha-",
+  "protocol_hint": "auto",
+  "origin": "fofa-endpoint",
+  "note": "dmkb.bd"
+ },
+ {
+  "url": "https://ftrbnd.mintlify.site/_mintlify/api/proxy-status",
+  "protocol_hint": "auto",
+  "origin": "fofa-endpoint",
+  "note": "docs.batchrelay.com"
+ },
+ {
+  "url": "https://api.socks5proxies.com/api/proxies",
+  "protocol_hint": "socks5",
+  "origin": "fofa-endpoint",
+  "note": "socks5proxies.com"
+ },
+ {
+  "url": "https://api.socks5proxies.com/api/proxies\\\\\\",
+  "protocol_hint": "socks5",
+  "origin": "fofa-endpoint",
+  "note": "socks5proxies.com"
+ },
+ {
+  "url": "https://saasybill.mintlify.site/_mintlify/api/proxy-status",
+  "protocol_hint": "auto",
+  "origin": "fofa-endpoint",
+  "note": "docs.saasybill.com"
+ },
+ {
+  "url": "https://prospek-designs.mintlify.site/_mintlify/api/proxy-status",
+  "protocol_hint": "auto",
+  "origin": "fofa-endpoint",
+  "note": "kb.spektrumglasses.com"
+ },
+ {
+  "url": "https://api.bigordr.shop/bigordr-gcloud-storage/latest/api/proxy",
+  "protocol_hint": "auto",
+  "origin": "fofa-endpoint",
+  "note": "spring-living.com"
+ },
+ {
+  "url": "https://你的域名/api/proxy",
+  "protocol_hint": "auto",
+  "origin": "fofa-endpoint",
+  "note": "assets.zexuejie.com"
+ },
+ {
+  "url": "https://your-domain.com/api/proxy",
+  "protocol_hint": "auto",
+  "origin": "fofa-endpoint",
+  "note": "assets.zexuejie.com"
+ },
+ {
+  "url": "https://proxypoland.com/api/v1/proxies",
+  "protocol_hint": "auto",
+  "origin": "fofa-endpoint",
+  "note": "proxypoland.com"
+ },
+ {
+  "url": "https://proxypoland.com/api/v1/proxies/{id}/rotate",
+  "protocol_hint": "auto",
+  "origin": "fofa-endpoint",
+  "note": "proxypoland.com"
+ },
+ {
+  "url": "https://app.cloud-cheap.com/api/proxy-access/ord_xxx/current&#10;ord_xxx&#10;pxy_xxx",
+  "protocol_hint": "auto",
+  "origin": "fofa-endpoint",
+  "note": "tools.firecloud.vn"
+ },
+ {
+  "url": "https://app.cloud-cheap.com/api/proxy-access",
+  "protocol_hint": "auto",
+  "origin": "fofa-endpoint",
+  "note": "tools.firecloud.vn"
+ },
+ {
+  "url": "https://raw.githubusercontent.com/user/repo/main/proxies.txt",
+  "protocol_hint": "auto",
+  "origin": "fofa-endpoint",
+  "note": "47.74.184.161"
+ },
+ {
+  "url": "https://example.com/proxies.txt",
+  "protocol_hint": "auto",
+  "origin": "fofa-endpoint",
+  "note": "38.102.85.100"
+ },
+ {
+  "url": "http://best-proxy.com/english/yourproxylists/sample.txt",
+  "protocol_hint": "auto",
+  "origin": "fofa-endpoint",
+  "note": "best-proxy.com"
+ },
+ {
+  "url": "https://tfh.mintlify.site/_mintlify/api/proxy-status",
+  "protocol_hint": "auto",
+  "origin": "fofa-endpoint",
+  "note": "docs.world.org"
+ },
+ {
+  "url": "https://eyk-data.mintlify.site/_mintlify/api/proxy-status",
+  "protocol_hint": "auto",
+  "origin": "fofa-endpoint",
+  "note": "docs.eykdata.com"
+ },
+ {
+  "url": "https://pleo-61d4d38b.mintlify.site/_mintlify/api/proxy-status",
+  "protocol_hint": "auto",
+  "origin": "fofa-endpoint",
+  "note": "developers.pleo.io"
+ },
+ {
+  "url": "https://tolmo.mintlify.site/_mintlify/api/proxy-status",
+  "protocol_hint": "auto",
+  "origin": "fofa-endpoint",
+  "note": "docs.tolmo.com"
+ },
+ {
+  "url": "https://sendspark.mintlify.site/_mintlify/api/proxy-status",
+  "protocol_hint": "auto",
+  "origin": "fofa-endpoint",
+  "note": "help.sendspark.com"
+ },
+ {
+  "url": "https://analytics.onspace.ai/api/proxy/report",
+  "protocol_hint": "auto",
+  "origin": "fofa-endpoint",
+  "note": "streetshinescanner.com"
+ },
+ {
+  "url": "https://tankhwah.com/api/proxy-image?url=https%3A%2F%2Fcdn.tankhwah.com%2Flogo-light-17852",
+  "protocol_hint": "auto",
+  "origin": "fofa-endpoint",
+  "note": "tankhwah.com"
+ },
+ {
+  "url": "https://choicely.mintlify.site/_mintlify/api/proxy-status",
+  "protocol_hint": "auto",
+  "origin": "fofa-endpoint",
+  "note": "docs.choicely.com"
+ },
+ {
+  "url": "https://www.hignit.com/api/proxy-fastimage?source=https%3A%2F%2Fcdn.bettamax.com%2Fprod%2F20",
+  "protocol_hint": "auto",
+  "origin": "fofa-endpoint",
+  "note": "essentialneeds.com.ng"
+ },
+ {
+  "url": "https://growth-path.mintlify.site/_mintlify/api/proxy-status",
+  "protocol_hint": "auto",
+  "origin": "fofa-endpoint",
+  "note": "docs.heralded.ai"
+ },
+ {
+  "url": "https://sure-917046f5.mintlify.site/_mintlify/api/proxy-status",
+  "protocol_hint": "auto",
+  "origin": "fofa-endpoint",
+  "note": "docs.sure.am"
+ },
+ {
+  "url": "https://fastcatservers.mintlify.site/_mintlify/api/proxy-status",
+  "protocol_hint": "auto",
+  "origin": "fofa-endpoint",
+  "note": "docs.fastcat.co"
+ },
+ {
+  "url": "https://sendflit.mintlify.site/_mintlify/api/proxy-status",
+  "protocol_hint": "auto",
+  "origin": "fofa-endpoint",
+  "note": "docs.sendflit.com"
+ },
+ {
+  "url": "https://ux-report.mintlify.site/_mintlify/api/proxy-status",
+  "protocol_hint": "auto",
+  "origin": "fofa-endpoint",
+  "note": "docs.ux.report"
+ },
+ {
+  "url": "https://fhenix.mintlify.site/_mintlify/api/proxy-status",
+  "protocol_hint": "auto",
+  "origin": "fofa-endpoint",
+  "note": "cofhe-docs.fhenix.zone"
+ },
+ {
+  "url": "https://examino.mintlify.site/_mintlify/api/proxy-status",
+  "protocol_hint": "auto",
+  "origin": "fofa-endpoint",
+  "note": "docs.examino.ai"
+ },
+ {
+  "url": "https://kao.mintlify.site/_mintlify/api/proxy-status",
+  "protocol_hint": "auto",
+  "origin": "fofa-endpoint",
+  "note": "docs.usekao.com"
+ },
+ {
+  "url": "https://beads.mintlify.site/_mintlify/api/proxy-status",
+  "protocol_hint": "auto",
+  "origin": "fofa-endpoint",
+  "note": "beads.gascity.com"
+ },
+ {
+  "url": "https://vumasign.mintlify.site/_mintlify/api/proxy-status",
+  "protocol_hint": "auto",
+  "origin": "fofa-endpoint",
+  "note": "docs.vumasign.com"
+ },
+ {
+  "url": "https://reclaimtime.mintlify.site/_mintlify/api/proxy-status",
+  "protocol_hint": "auto",
+  "origin": "fofa-endpoint",
+  "note": "docs.reclaimtime.com"
+ },
+ {
+  "url": "https://www.usadiscounttoday.com/api/proxy-fastimage?source=https%3A%2F%2Fcdn.bettamax.com%2Fprod%2F20",
+  "protocol_hint": "auto",
+  "origin": "fofa-endpoint",
+  "note": "leakproof-panties.florenie.com"
+ },
+ {
+  "url": "https://greenzero.mintlify.site/_mintlify/api/proxy-status",
+  "protocol_hint": "auto",
+  "origin": "fofa-endpoint",
+  "note": "docs.greenzero.eu"
+ },
+ {
+  "url": "https://ziik.mintlify.site/_mintlify/api/proxy-status",
+  "protocol_hint": "auto",
+  "origin": "fofa-endpoint",
+  "note": "docs.ziik.io"
+ },
+ {
+  "url": "https://deploy-c158b0b0.mintlify.site/_mintlify/api/proxy-status",
+  "protocol_hint": "auto",
+  "origin": "fofa-endpoint",
+  "note": "docs.deploy.com"
+ },
+ {
+  "url": "https://fiznex.mintlify.site/_mintlify/api/proxy-status",
+  "protocol_hint": "auto",
+  "origin": "fofa-endpoint",
+  "note": "docs.bentowise.com"
+ },
+ {
+  "url": "https://ionq.mintlify.site/_mintlify/api/proxy-status",
+  "protocol_hint": "auto",
+  "origin": "fofa-endpoint",
+  "note": "ionq.mintlify.site"
+ },
+ {
+  "url": "https://outseta.mintlify.site/_mintlify/api/proxy-status",
+  "protocol_hint": "auto",
+  "origin": "fofa-endpoint",
+  "note": "docs.outseta.com"
+ },
+ {
+  "url": "https://staging.app.bayo.ch/api/proxy",
+  "protocol_hint": "auto",
+  "origin": "fofa-endpoint",
+  "note": "34.111.75.163"
+ },
+ {
+  "url": "https://gauge-42561b62.mintlify.site/_mintlify/api/proxy-status",
+  "protocol_hint": "auto",
+  "origin": "fofa-endpoint",
+  "note": "docs.withgauge.com"
+ },
+ {
+  "url": "https://api.codetabs.com/v1/proxy?quest=https://neocities.org/api/info?sitename=briantranspla",
+  "protocol_hint": "auto",
+  "origin": "fofa-endpoint",
+  "note": "briantransplant.com"
+ },
+ {
+  "url": "https://chweb.changhong.com/season/api/loginController/proxy",
+  "protocol_hint": "auto",
+  "origin": "fofa-endpoint",
+  "note": "chweb.changhong.com"
+ },
+ {
+  "url": "https://mpcvault-47.mintlify.site/_mintlify/api/proxy-status",
+  "protocol_hint": "auto",
+  "origin": "fofa-endpoint",
+  "note": "docs.mpcvault.com"
+ },
+ {
+  "url": "https://login.globalproxies.net/api/v1/proxies",
+  "protocol_hint": "auto",
+  "origin": "fofa-endpoint",
+  "note": "globalproxies.net"
+ },
+ {
+  "url": "https://raw.githubusercontent.com/Dahono-com/free-proxy-list/main/proxies/http.txt",
+  "protocol_hint": "auto",
+  "origin": "fofa-curated",
+  "note": ""
+ },
+ {
+  "url": "https://raw.githubusercontent.com/TheSpeedX/PROXY-List/master/http.txt",
+  "protocol_hint": "auto",
+  "origin": "fofa-curated",
+  "note": ""
+ },
+ {
+  "url": "https://raw.githubusercontent.com/proxmint/free-proxy-list/main/proxies/all.txt",
+  "protocol_hint": "auto",
+  "origin": "fofa-curated",
+  "note": ""
+ },
+ {
+  "url": "https://freeproxyhub.net/api/v1/proxies?protocol=all&format=txt&limit=1000",
+  "protocol_hint": "auto",
+  "origin": "fofa-curated",
+  "note": ""
+ },
+ {
+  "url": "https://raw.githubusercontent.com/iplocate/free-proxy-list/main/protocols/http.txt",
+  "protocol_hint": "auto",
+  "origin": "fofa-curated",
+  "note": ""
+ },
+ {
+  "url": "https://api.proxora.io/api/tools/free-proxies?per_page=500&format=txt",
+  "protocol_hint": "auto",
+  "origin": "fofa-curated",
+  "note": ""
+ },
+ {
+  "url": "https://api.proxyscraper.com/v1/http.txt",
+  "protocol_hint": "auto",
+  "origin": "fofa-curated",
+  "note": ""
+ },
+ {
+  "url": "https://api.proxyscraper.com/v1/socks5.txt",
+  "protocol_hint": "socks5",
+  "origin": "fofa-curated",
+  "note": ""
+ },
+ {
+  "url": "https://proxylist.geonode.com/api/proxy-list?limit=100&page=1&sort_by=lastChecked&sort_type=desc",
+  "protocol_hint": "auto",
+  "origin": "fofa-curated",
+  "note": ""
+ },
+ {
+  "url": "https://proxy.skuuy.com/api/proxies",
+  "protocol_hint": "auto",
+  "origin": "fofa-curated",
+  "note": ""
+ },
+ {
+  "url": "https://litport.net/api/free-proxy?limit=1000&sortBy=responseTimeMs_asc",
+  "protocol_hint": "auto",
+  "origin": "fofa-curated",
+  "note": ""
+ },
+ {
+  "url": "https://hproxy.com/api/proxy-list?format=json&limit=10000",
+  "protocol_hint": "auto",
+  "origin": "fofa-curated",
+  "note": ""
+ },
+ {
+  "url": "https://api.proxyscrape.com/v4/free-proxy-list/get?request=display_proxies&protocol=http&proxy_format=ipport&format=text",
+  "protocol_hint": "auto",
+  "origin": "fofa-curated",
+  "note": ""
+ },
+ {
+  "url": "https://proxynest.live/api/proxies?protocol=all&limit=200&sort=latency",
+  "protocol_hint": "auto",
+  "origin": "fofa-curated",
+  "note": ""
+ },
+ {
+  "url": "https://rapidproxylist.org/",
+  "protocol_hint": "auto",
+  "origin": "fofa-curated",
+  "note": ""
+ },
+ {
+  "url": "https://hotproxylist.info/",
+  "protocol_hint": "auto",
+  "origin": "fofa-curated",
+  "note": ""
+ }
+]

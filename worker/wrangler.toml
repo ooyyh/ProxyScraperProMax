@@ -1,0 +1,7 @@
+name = "proxyscraperpromax-router"
+main = "pool-router.js"
+compatibility_date = "2026-01-01"
+
+[vars]
+PAGES_BASE = "https://ooyyh.github.io/ProxyScraperProMax"
+POOLS = "16"

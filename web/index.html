@@ -1,0 +1,207 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>{{SITE_TITLE}} — Live Proxy Pool</title>
+  <meta name="description" content="Auto-updated free proxy pool: HTTP, HTTPS, SOCKS4 and SOCKS5 proxies classified by country, residential vs datacenter, with deterministic IP-based pool routing." />
+  <meta name="theme-color" content="#070a12" />
+  <link rel="icon" href="favicon.svg" type="image/svg+xml" />
+  <link rel="stylesheet" href="assets/style.css" />
+</head>
+<body>
+<div class="bg-grid" aria-hidden="true"></div>
+
+<header class="topbar">
+  <a class="brand" href="./">
+    <span class="brand-mark">P</span>
+    <span>ProxyScraper <b>ProMax</b></span>
+  </a>
+  <nav class="nav" aria-label="Main">
+    <a href="#dashboard">Dashboard</a>
+    <a href="#countries">Countries</a>
+    <a href="#api">API</a>
+    <a href="pool.html">My pool</a>
+    <a class="gh" href="{{REPO_URL}}" target="_blank" rel="noopener">GitHub ↗</a>
+  </nav>
+</header>
+
+<main>
+  <section class="hero" id="dashboard">
+    <div class="hero-copy">
+      <div class="eyebrow"><span class="dot"></span> AUTO-UPDATED · <span id="updated-at">loading…</span></div>
+      <h1>One pool.<br /><span class="grad">Every proxy.</span></h1>
+      <p class="lede">
+        Fresh HTTP, HTTPS, SOCKS4 and SOCKS5 proxies scraped from public lists and
+        FOFA-discovered pool managers — validated, geo-tagged, and split into
+        residential, datacenter and mobile pools.
+      </p>
+      <div class="hero-actions">
+        <a class="btn primary" href="pool.html">Find my pool</a>
+        <a class="btn" href="api/v1/all.txt">Download all.txt</a>
+        <a class="btn ghost" href="{{REPO_URL}}" target="_blank" rel="noopener">Source ↗</a>
+      </div>
+      <div class="mini-stats">
+        <div><b id="hero-total">—</b><span>live proxies</span></div>
+        <div><b id="hero-countries">—</b><span>countries</span></div>
+        <div><b id="hero-pools">{{POOL_COUNT}}</b><span>routed pools</span></div>
+      </div>
+    </div>
+
+    <aside class="hero-card">
+      <div class="card-top">
+        <span class="card-label">YOUR ASSIGNED POOL</span>
+        <span class="live-pill"><span class="pulse"></span> LIVE</span>
+      </div>
+      <div class="pool-big"><span id="hero-pool-id">—</span><small>/{{POOL_COUNT}}</small></div>
+      <div class="pool-key">client key <code id="hero-key">detecting…</code></div>
+      <div class="pool-meta" id="hero-pool-meta">Detecting your public IP…</div>
+      <div class="pool-actions">
+        <button class="btn primary small" id="copy-pool">Copy pool list</button>
+        <a class="btn small" id="open-pool" href="pool.html">Details</a>
+      </div>
+      <p class="fine">Pool = <code>fnv1a(client_ip) % {{POOL_COUNT}}</code>. Different client IPs get different pools. Override with <code>?key=</code>.</p>
+    </aside>
+  </section>
+
+  <section class="stat-grid" aria-label="Pool statistics">
+    <div class="stat"><span>Total live</span><b id="stat-total">—</b><small id="stat-total-sub">unique IPs</small></div>
+    <div class="stat res"><span>Residential</span><b id="stat-residential">—</b><small id="stat-residential-sub">home / ISP</small></div>
+    <div class="stat dc"><span>Datacenter</span><b id="stat-datacenter">—</b><small id="stat-datacenter-sub">hosting / cloud</small></div>
+    <div class="stat mob"><span>Mobile</span><b id="stat-mobile">—</b><small id="stat-mobile-sub">cellular</small></div>
+    <div class="stat"><span>Countries</span><b id="stat-countries">—</b><small id="stat-countries-sub">geo-tagged</small></div>
+    <div class="stat"><span>Fast &lt; 1s</span><b id="stat-fast">—</b><small id="stat-fast-sub">validated</small></div>
+  </section>
+
+  <section class="panel" id="explorer">
+    <div class="panel-head">
+      <div>
+        <h2>Proxy explorer</h2>
+        <p>Filter the live pool. Click any address to copy it.</p>
+      </div>
+      <div class="segmented" id="kind-tabs" role="tablist">
+        <button data-kind="all" class="active" role="tab">All</button>
+        <button data-kind="residential" role="tab">Residential</button>
+        <button data-kind="datacenter" role="tab">Datacenter</button>
+        <button data-kind="mobile" role="tab">Mobile</button>
+      </div>
+    </div>
+
+    <div class="filters">
+      <input id="search" type="search" placeholder="Search IP, country, ISP, ASN…" autocomplete="off" />
+      <select id="filter-country"><option value="">All countries</option></select>
+      <select id="filter-protocol">
+        <option value="">All protocols</option>
+        <option value="http">HTTP</option>
+        <option value="https">HTTPS</option>
+        <option value="socks4">SOCKS4</option>
+        <option value="socks5">SOCKS5</option>
+      </select>
+      <select id="filter-anonymity">
+        <option value="">All anonymity</option>
+        <option value="elite">Elite</option>
+        <option value="anonymous">Anonymous</option>
+        <option value="transparent">Transparent</option>
+        <option value="unknown">Unknown</option>
+      </select>
+      <button id="reset-filters" class="btn ghost small">Reset</button>
+    </div>
+
+    <div class="table-wrap">
+      <table id="proxy-table">
+        <thead>
+          <tr>
+            <th data-sort="address">Address</th>
+            <th data-sort="protocol">Protocol</th>
+            <th data-sort="country_code">Country</th>
+            <th data-sort="kind">Type</th>
+            <th data-sort="anonymity">Anonymity</th>
+            <th data-sort="speed_ms">Speed</th>
+            <th data-sort="pool">Pool</th>
+            <th></th>
+          </tr>
+        </thead>
+        <tbody id="proxy-rows"></tbody>
+      </table>
+    </div>
+    <div class="table-foot">
+      <span id="result-count">—</span>
+      <div class="pager">
+        <button id="prev-page" aria-label="Previous page">←</button>
+        <span id="page-label">1 / 1</span>
+        <button id="next-page" aria-label="Next page">→</button>
+      </div>
+    </div>
+  </section>
+
+  <section class="panel" id="countries">
+    <div class="panel-head">
+      <div>
+        <h2>Countries</h2>
+        <p>Per-country lists, split by residential / datacenter / mobile.</p>
+      </div>
+      <a class="btn ghost small" href="api/v1/countries.json">countries.json</a>
+    </div>
+    <div class="country-grid" id="country-grid"></div>
+  </section>
+
+  <section class="panel" id="api">
+    <div class="panel-head">
+      <div>
+        <h2>API</h2>
+        <p>Static JSON + TXT endpoints on GitHub Pages. No key required.</p>
+      </div>
+      <a class="btn ghost small" href="api.html">Full reference →</a>
+    </div>
+    <div class="api-grid">
+      <div class="api-card">
+        <div class="api-top"><code>all.json</code><button class="copy-btn" data-copy-url="api/v1/all.json">Copy</button></div>
+        <p>Full pool with geo, ASN, residential/datacenter/mobile and pool id.</p>
+      </div>
+      <div class="api-card">
+        <div class="api-top"><code>http.txt</code><button class="copy-btn" data-copy-url="api/v1/http.txt">Copy</button></div>
+        <p>Plain <code>ip:port</code> HTTP proxies, fastest first.</p>
+      </div>
+      <div class="api-card">
+        <div class="api-top"><code>socks5.txt</code><button class="copy-btn" data-copy-url="api/v1/socks5.txt">Copy</button></div>
+        <p>Plain <code>ip:port</code> SOCKS5 proxies.</p>
+      </div>
+      <div class="api-card">
+        <div class="api-top"><code>pools.json</code><button class="copy-btn" data-copy-url="api/v1/pools.json">Copy</button></div>
+        <p>Manifest of all {{POOL_COUNT}} routed pools with per-pool counts.</p>
+      </div>
+      <div class="api-card">
+        <div class="api-top"><code>type/residential.txt</code><button class="copy-btn" data-copy-url="api/v1/type/residential.txt">Copy</button></div>
+        <p>Residential / home-broadband proxies only.</p>
+      </div>
+      <div class="api-card">
+        <div class="api-top"><code>country/US.txt</code><button class="copy-btn" data-copy-url="api/v1/country/US.txt">Copy</button></div>
+        <p>Per-country list, with <code>residential.txt</code> / <code>datacenter.txt</code> variants.</p>
+      </div>
+    </div>
+  </section>
+</main>
+
+<footer>
+  <div>
+    <span class="brand-mark small">P</span>
+    <b>ProxyScraper ProMax</b> · <span id="footer-updated">—</span>
+  </div>
+  <div class="footer-links">
+    <a href="pool.html">Pool router</a>
+    <a href="api.html">API reference</a>
+    <a href="{{REPO_URL}}" target="_blank" rel="noopener">GitHub</a>
+  </div>
+</footer>
+
+<script>
+  window.PSPM_CONFIG = {
+    repo: "{{REPO_URL}}",
+    pools: {{POOL_COUNT}},
+    generatedAt: "{{GENERATED_AT}}"
+  };
+</script>
+<script src="assets/pool.js"></script>
+<script src="assets/app.js"></script>
+</body>
+</html>

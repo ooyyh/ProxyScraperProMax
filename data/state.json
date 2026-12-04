@@ -1,0 +1,41 @@
+{
+ "generated_at": "2026-12-04T15:54:28Z",
+ "total": 514,
+ "unique_ips": 403,
+ "countries": 53,
+ "by_protocol": {
+  "http": 307,
+  "https": 100,
+  "socks4": 48,
+  "socks5": 158
+ },
+ "by_kind": {
+  "residential": 257,
+  "datacenter": 253,
+  "mobile": 4,
+  "unknown": 0
+ },
+ "by_speed": {
+  "fast": 162,
+  "medium": 144,
+  "slow": 208,
+  "unknown": 0
+ },
+ "pools": 16,
+ "sources": {
+  "total": 1717,
+  "ok": 386,
+  "failed": 1331,
+  "parsed": 49117
+ },
+ "validation": {
+  "candidates": 15000,
+  "prechecked": 1907,
+  "checked": 1907,
+  "alive": 514,
+  "dead": 1393,
+  "duration_seconds": 112.8,
+  "exported": 514
+ },
+ "runner_ip": "183.252.92.204"
+}
