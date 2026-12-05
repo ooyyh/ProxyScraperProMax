@@ -2,10 +2,9 @@ name: Update Proxy Pool & Deploy Pages
 
 on:
   schedule:
-    # Hourly at :07 (off the congested top-of-hour, when GitHub's scheduler
-    # is most likely to delay or drop runs). Changing the cron also
-    # re-registers the schedule, which fixes repos whose cron never engaged.
-    - cron: "7 * * * *"
+    # Hourly at :17. The file was renamed from update.yml so GitHub registers
+    # a fresh workflow ID — the original schedule never fired a single run.
+    - cron: "17 * * * *"
   workflow_dispatch:
     inputs:
       max_candidates:
@@ -41,7 +40,7 @@ on:
       - "data/seeds/**"
       - "config.yaml"
       - "requirements.txt"
-      - ".github/workflows/update.yml"
+      - ".github/workflows/pool-update.yml"
 
 permissions:
   contents: write

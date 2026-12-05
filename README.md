@@ -1,6 +1,6 @@
-# ProxyScraper ProMax
+﻿# ProxyScraper ProMax
 
-[![Update Proxy Pool](https://github.com/ooyyh/ProxyScraperProMax/actions/workflows/update.yml/badge.svg)](https://github.com/ooyyh/ProxyScraperProMax/actions/workflows/update.yml)
+[![Update Proxy Pool](https://github.com/ooyyh/ProxyScraperProMax/actions/workflows/pool-update.yml/badge.svg)](https://github.com/ooyyh/ProxyScraperProMax/actions/workflows/pool-update.yml)
 [![GitHub Pages](https://img.shields.io/badge/pages-live-5eead4)](https://blog.ooyyh.x10.bz/ProxyScraperProMax/)
 [![License: MIT](https://img.shields.io/badge/license-MIT-818cf8)](LICENSE)
 [![Python 3.10+](https://img.shields.io/badge/python-3.10%2B-3776ab)](https://www.python.org/)
@@ -43,7 +43,7 @@ IP-routed pools.
 3. **Enriches** alive IPs with country, city, ISP, ASN, hosting and mobile flags
    via the ip-api batch endpoint (cached on disk between runs).
 4. **Classifies** each proxy as `residential`, `datacenter`, `mobile` or
-   `unknown` — the “家宽 / 机房” split.
+   `unknown` 鈥?the 鈥滃瀹?/ 鏈烘埧鈥?split.
 5. **Shards** proxies into 16 deterministic pools (`fnv1a(address) % 16`).
 6. **Publishes** a static dashboard and JSON/TXT API to GitHub Pages on every run.
 7. **Routes clients**: `fnv1a(client_ip) % 16` gives each client IP its own pool,
@@ -56,11 +56,11 @@ IP-routed pools.
 - HTTPS capability probe: HTTP proxies that complete a TLS CONNECT are tagged
   `https_capable` and included in `https.txt`. The HTTPS count can overlap HTTP.
 - Country, protocol, anonymity, speed-tier and residential/datacenter/mobile splits.
-- **Fine-grained matrix**: fetch any `protocol × country × type` combination
-  directly, e.g. `country/US/http/residential.txt` = HTTP · US · residential.
+- **Fine-grained matrix**: fetch any `protocol 脳 country 脳 type` combination
+  directly, e.g. `country/US/http/residential.txt` = HTTP 路 US 路 residential.
 - **In-browser builder**: pick protocol/country/type/anonymity/speed and get the
   live count plus a direct download link (or a client-side filtered list).
-- **EN / 中文 UI toggle** with browser-language detection and `?lang=` override.
+- **EN / 涓枃 UI toggle** with browser-language detection and `?lang=` override.
 - Per-country and per-pool JSON + TXT files, including the matrix leaves.
 - 16 balanced pools with a manifest, samples and per-kind files.
 - Static dashboard: search, filters, sorting, pagination, copy buttons, country grid.
@@ -72,17 +72,17 @@ IP-routed pools.
 ## Architecture
 
 ```
-public lists ─┐
-FOFA endpoints ├─► async fetch ─► dedupe ─► TCP pre-check ─► validate ─► geo/classify
-FOFA pools    ─┤                                                      │
-FOFA pages    ─┘                                                      ▼
+public lists 鈹€鈹?
+FOFA endpoints 鈹溾攢鈻?async fetch 鈹€鈻?dedupe 鈹€鈻?TCP pre-check 鈹€鈻?validate 鈹€鈻?geo/classify
+FOFA pools    鈹€鈹?                                                     鈹?
+FOFA pages    鈹€鈹?                                                     鈻?
                                                              16 pools + country/type splits
-                                                                      │
-                                                                      ▼
+                                                                      鈹?
+                                                                      鈻?
                                                         docs/ (static site + api/v1)
-                                                                      │
+                                                                      鈹?
                                                           GitHub Pages artifact
-                                                                      │
+                                                                      鈹?
                                               browser router / Cloudflare Worker
 ```
 
@@ -115,41 +115,41 @@ Open <http://localhost:8080>.
 | `--skip-validate` | Skip liveness checks (pipeline debug) |
 | `--skip-geo` | Skip geo enrichment |
 | `--no-precheck` | Disable the TCP reachability pre-check |
-| `--no-previous` | Do not merge the previous run’s alive list |
+| `--no-previous` | Do not merge the previous run鈥檚 alive list |
 
 ## Output layout
 
 ```
 docs/
-├── index.html                 # dashboard
-├── pool.html                  # IP → pool router
-├── api.html                   # API reference
-├── assets/                    # CSS + JS (no CDN dependencies)
-└── api/v1/
-    ├── meta.json              # counts, protocols, kinds, pools, sources
-    ├── catalog.json           # every facet count (drives the UI builder)
-    ├── all.json               # full proxy objects
-    ├── all.txt                # protocol://ip:port
-    ├── all_ipport.txt         # unique ip:port
-    ├── http.txt / https.txt / socks4.txt / socks5.txt
-    ├── type/{kind}.json|.txt  # residential / datacenter / mobile / unknown
-    ├── type/{kind}/{proto}.json|.txt
-    ├── country/{CC}.json|.txt
-    ├── country/{CC}/{proto}.txt
-    ├── country/{CC}/{kind}.txt
-    ├── country/{CC}/{proto}/{kind}.txt   # the fine-grained matrix leaf
-    ├── anonymity/{level}.txt
-    ├── pools.json             # all 16 pool manifests
-    ├── pools/{NN}.json        # pool metadata
-    ├── pools/{NN}/all.txt     # protocol://ip:port
-    ├── pools/{NN}/{proto}.txt
-    ├── pools/{NN}/{kind}.txt
-    ├── pools/{NN}/{proto}/{kind}.txt
-    ├── top.json               # 100 fastest
-    ├── random.json            # 200 random
-    ├── countries.json
-    ├── sources.json
-    └── schema.json
+鈹溾攢鈹€ index.html                 # dashboard
+鈹溾攢鈹€ pool.html                  # IP 鈫?pool router
+鈹溾攢鈹€ api.html                   # API reference
+鈹溾攢鈹€ assets/                    # CSS + JS (no CDN dependencies)
+鈹斺攢鈹€ api/v1/
+    鈹溾攢鈹€ meta.json              # counts, protocols, kinds, pools, sources
+    鈹溾攢鈹€ catalog.json           # every facet count (drives the UI builder)
+    鈹溾攢鈹€ all.json               # full proxy objects
+    鈹溾攢鈹€ all.txt                # protocol://ip:port
+    鈹溾攢鈹€ all_ipport.txt         # unique ip:port
+    鈹溾攢鈹€ http.txt / https.txt / socks4.txt / socks5.txt
+    鈹溾攢鈹€ type/{kind}.json|.txt  # residential / datacenter / mobile / unknown
+    鈹溾攢鈹€ type/{kind}/{proto}.json|.txt
+    鈹溾攢鈹€ country/{CC}.json|.txt
+    鈹溾攢鈹€ country/{CC}/{proto}.txt
+    鈹溾攢鈹€ country/{CC}/{kind}.txt
+    鈹溾攢鈹€ country/{CC}/{proto}/{kind}.txt   # the fine-grained matrix leaf
+    鈹溾攢鈹€ anonymity/{level}.txt
+    鈹溾攢鈹€ pools.json             # all 16 pool manifests
+    鈹溾攢鈹€ pools/{NN}.json        # pool metadata
+    鈹溾攢鈹€ pools/{NN}/all.txt     # protocol://ip:port
+    鈹溾攢鈹€ pools/{NN}/{proto}.txt
+    鈹溾攢鈹€ pools/{NN}/{kind}.txt
+    鈹溾攢鈹€ pools/{NN}/{proto}/{kind}.txt
+    鈹溾攢鈹€ top.json               # 100 fastest
+    鈹溾攢鈹€ random.json            # 200 random
+    鈹溾攢鈹€ countries.json
+    鈹溾攢鈹€ sources.json
+    鈹斺攢鈹€ schema.json
 ```
 
 `docs/` is generated and deployed as a Pages artifact; it is intentionally
@@ -172,9 +172,9 @@ curl -s "$BASE/api/v1/country/US/residential.txt"
 curl -s "$BASE/api/v1/country/DE/datacenter.txt"
 curl -s "$BASE/api/v1/type/mobile.txt"
 
-# the fine-grained combo: HTTP · United States · residential
+# the fine-grained combo: HTTP 路 United States 路 residential
 curl -s "$BASE/api/v1/country/US/http/residential.txt"
-# SOCKS5 · Germany · datacenter
+# SOCKS5 路 Germany 路 datacenter
 curl -s "$BASE/api/v1/country/DE/socks5/datacenter.txt"
 
 # routed pool (replace 07 with your pool)
@@ -231,8 +231,8 @@ client_pool = fnv1a(client_ip) % 16
 proxy_pool  = fnv1a(f"{ip}:{port}") % 16
 ```
 
-- Same client IP → same pool (stable across runs).
-- Different client IPs → different pools (spread across shards).
+- Same client IP 鈫?same pool (stable across runs).
+- Different client IPs 鈫?different pools (spread across shards).
 - Override with `pool.html?key=anything` or `?pool=07`.
 - Pools are mixed: each contains countries, protocols and kinds.
 
@@ -263,7 +263,7 @@ Set `PAGES_BASE` in `wrangler.toml` to your Pages URL. Routes:
 
 | File | Contents |
 |---|---|
-| `fofa_endpoints.json` | Verified / candidate data endpoints (proxy-scraper.de, skuuy, hotproxylist, pool APIs, …) |
+| `fofa_endpoints.json` | Verified / candidate data endpoints (proxy-scraper.de, skuuy, hotproxylist, pool APIs, 鈥? |
 | `fofa_pool_hosts.json` | Self-hosted ProxyPool / Proxy Manager hosts discovered by FOFA |
 | `fofa_providers.json` | Provider pages, rotated daily (150 per run) |
 | `fofa_api_catalog.json` | Proxy API / TXT candidates extracted from provider pages |
@@ -273,7 +273,7 @@ Set `PAGES_BASE` in `wrangler.toml` to your Pages URL. Routes:
 Regenerate:
 
 ```bash
-python tools/build_fofa_seeds.py --fofa-dir "D:/Project2/fofa_pack/08_FOFA_自部署情报"
+python tools/build_fofa_seeds.py --fofa-dir "D:/Project2/fofa_pack/08_FOFA_鑷儴缃叉儏鎶?
 ```
 
 ## Classification
@@ -290,7 +290,7 @@ Comcast, Verizon, China Telecom, Jio, etc.) when ip-api is unavailable.
 
 ## GitHub Actions
 
-`.github/workflows/update.yml`:
+`.github/workflows/pool-update.yml`:
 
 - Runs hourly (`7 * * * *`) and on manual dispatch.
 - Restores `data/geo_cache.json` + `data/last_alive.json` from `actions/cache`.
@@ -299,7 +299,7 @@ Comcast, Verizon, China Telecom, Jio, etc.) when ip-api is unavailable.
 - Manual inputs: candidate/alive/geo caps, provider sample size, skip geo.
 
 This repository has GitHub Pages enabled with **Source: GitHub Actions**.
-If you fork it, enable Pages once under **Settings → Pages → Source: GitHub Actions**.
+If you fork it, enable Pages once under **Settings 鈫?Pages 鈫?Source: GitHub Actions**.
 
 ## Configuration
 
@@ -356,10 +356,11 @@ sources:
 
 - Free proxies are volatile. Every snapshot is validated at scrape time, but
   uptime between runs is not guaranteed.
-- Geo lookups use ip-api’s free batch endpoint; the cache keeps repeat runs fast.
+- Geo lookups use ip-api鈥檚 free batch endpoint; the cache keeps repeat runs fast.
 - `docs/` is a build artifact; edit `web/` for the site shell and `src/` for the
   pipeline.
 
 ## License
 
-MIT © 2026 ooyyh
+MIT 漏 2026 ooyyh
+
