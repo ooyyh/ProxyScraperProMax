@@ -73,29 +73,30 @@
     }
 
     if (!opts.force) {
-      const stored = global.localStorage.getItem(STORAGE_KEY);
+      let stored;
+      try { stored = global.localStorage.getItem(STORAGE_KEY); } catch { /* storage unavailable */ }
       if (stored) return { key: stored, source: "local" };
     }
 
     const ip = await detectPublicIp();
     if (ip) {
-      global.localStorage.setItem(STORAGE_KEY, ip);
+      setKey(ip);
       return { key: ip, source: "ipify" };
     }
 
     const random = "anon-" + (global.crypto && global.crypto.randomUUID
       ? global.crypto.randomUUID()
       : Math.random().toString(36).slice(2) + Date.now().toString(36));
-    global.localStorage.setItem(STORAGE_KEY, random);
+    setKey(random);
     return { key: random, source: "random" };
   }
 
   function setKey(key) {
-    global.localStorage.setItem(STORAGE_KEY, String(key));
+    try { global.localStorage.setItem(STORAGE_KEY, String(key)); } catch { /* storage unavailable */ }
   }
 
   function clearKey() {
-    global.localStorage.removeItem(STORAGE_KEY);
+    try { global.localStorage.removeItem(STORAGE_KEY); } catch { /* storage unavailable */ }
   }
 
   global.PoolRouter = {

@@ -347,6 +347,93 @@
     }
   };
 
+  Object.assign(DICT.en, {
+    'nav.explorer': 'Proxy explorer', 'nav.api': 'API reference', 'nav.dashboard': 'Overview',
+    'stats.total': 'Available proxies', 'footer.tagline': 'An open connection.',
+    'work.skip': 'Skip to content', 'work.workspace': 'Workspace', 'work.publicPool': 'Public proxy pool',
+    'work.hourly': 'Refreshed every hour', 'work.preferences': 'Appearance & language',
+    'work.integration': 'Connect to your app', 'work.eyebrow': 'YOUR NEXT CONNECTION',
+    'work.title': 'Good connections start here.', 'work.subtitle': 'Find the right proxy. Filter, copy, and get to work.',
+    'work.refresh': 'Refresh data', 'work.browseAll': 'Browse all →', 'work.filterType': 'Filter by type →',
+    'work.lowLatency': 'Low latency', 'work.underSecond': 'Response time under 1 second', 'work.findFast': 'Find fast proxies →',
+    'work.worldwide': 'Explore geographic coverage', 'work.browseCountries': 'Browse countries →',
+    'work.listTitle': 'Proxy explorer', 'work.share': 'Share filters', 'work.filters': 'Filter proxies',
+    'work.search': 'Search IP, country, ISP, ASN…', 'work.latency': 'Response time', 'work.more': 'More filters',
+    'work.anonHelp': 'Elite proxies hide your original IP and do not identify themselves as a proxy.',
+    'work.clearAll': 'Clear all filters', 'work.fastestFirst': 'Fastest first · select rows for a custom export',
+    'work.customSort': 'Custom order · select rows for a custom export', 'work.clearSelection': 'Clear selection',
+    'work.format': 'Copy / TXT format', 'work.copyResults': 'Copy results', 'work.exportTxt': 'Export TXT',
+    'work.selectPage': 'Select all rows on this page', 'work.loading': 'Loading the latest proxy snapshot…',
+    'work.perPage': 'Rows per page', 'work.previous': 'Previous page', 'work.next': 'Next page',
+    'work.copyApi': 'Copy API link', 'work.openApi': 'Open ↗', 'work.coverage': 'Around the world',
+    'work.coverageHint': 'Choose a country to filter the list above.', 'work.viewAll': 'View all', 'work.showLess': 'Show less',
+    'work.apiTitle': 'From list to application.', 'work.apiHelp': 'Use the API to fetch your proxy list automatically. JSON and TXT, with no API key required.',
+    'work.apiDocs': 'Explore the API', 'work.poolHelp': 'A consistent pool assigned to your IP.',
+    'work.sourceDetails': 'Source details ↗', 'work.snapshotNote': 'Availability reflects the last check. Results may change.',
+    'work.uniqueCount': '{n} unique IP addresses', 'work.poolShare': '{n}% of the current pool',
+    'work.sources': '{ok} of {total} sources responded in the last update', 'work.allProtocols': 'All protocols',
+    'work.searchChip': 'Search: {q}', 'work.removeFilter': 'Remove filter: {label}',
+    'work.selectedCount': '{n} selected proxies', 'work.resultCount': '{n} matching proxies',
+    'work.selectedHint': 'Copy and export include selected rows only.', 'work.copySelected': 'Copy selected',
+    'work.copyAddress': 'Copy {address}', 'work.selectAddress': 'Select {address}', 'work.unmeasured': 'Not measured',
+    'work.noMatches': 'No proxies match these filters.', 'work.noMatchesHint': 'Try a different country or protocol, or clear the filters to start again.',
+    'work.noData': 'No proxies in this snapshot.', 'work.noDataHint': 'Refresh after the next pool update to check again.',
+    'work.range': '{start}–{end} of {total} results', 'work.filterCountry': 'Filter by {country}', 'work.noCountries': 'No country information available.',
+    'work.copyFailed': 'Copy failed. Please try again or export the list.', 'work.downloaded': 'Exported {n} proxies as {format}.',
+    'work.loadFailed': 'Could not load proxy data', 'work.loadFailedHint': 'Check your connection and try again.', 'work.retry': 'Try again',
+    'work.snapshot': 'Latest snapshot', 'work.copiedCount': 'Copied {n} proxies.', 'work.apiCopied': 'API link copied.', 'work.filtersCopied': 'Link copied with your current filters.',
+    'work.speed.fast': 'Fast · < 1 s', 'work.speed.medium': 'Medium · 1–3 s', 'work.speed.slow': 'Slow · ≥ 3 s', 'work.speed.unknown': 'Not measured',
+    'work.anon.elite': 'Elite', 'work.anon.anonymous': 'Anonymous', 'work.anon.transparent': 'Transparent', 'work.anon.unknown': 'Unknown',
+    'work.themeDark': 'Switch to dark mode', 'work.themeLight': 'Switch to light mode',
+    'poolpage.title': 'Your dedicated', 'poolpage.titleGrad': 'slice of the pool.',
+    'poolpage.lede': 'Your IP selects one of {pools} shared pools. The same identifier always selects the same pool; its proxy list changes with each update. Enter an IP or a custom identifier to choose yours.',
+    'poolpage.sourcelabel.random': 'Browser identifier (public IP unavailable)',
+    'api.heroTitle1': 'A simple API.', 'api.heroTitle2': 'Ready to connect.'
+  });
+  Object.assign(DICT.zh, {
+    'nav.explorer': '代理列表', 'nav.api': 'API 文档', 'nav.dashboard': '概览', 'nav.pool': '我的代理池',
+    'stats.total': '可用代理', 'footer.tagline': '让连接更简单。',
+    'work.skip': '跳到主要内容', 'work.workspace': '工作空间', 'work.publicPool': '公共代理池',
+    'work.hourly': '每小时自动更新', 'work.preferences': '外观与语言',
+    'work.integration': '接入你的应用', 'work.eyebrow': '探索连接的更多可能',
+    'work.title': '好用的代理，一目了然。', 'work.subtitle': '找到合适的代理，筛选、复制，即刻开始。',
+    'work.refresh': '刷新数据', 'work.browseAll': '查看全部 →', 'work.filterType': '筛选住宅代理 →',
+    'work.lowLatency': '低延迟代理', 'work.underSecond': '响应时间小于 1 秒', 'work.findFast': '寻找高速代理 →',
+    'work.worldwide': '查看代理的地域分布', 'work.browseCountries': '浏览国家 / 地区 →',
+    'work.listTitle': '代理列表', 'work.share': '分享筛选', 'work.filters': '筛选代理',
+    'work.search': '搜索 IP、国家、运营商、ASN…', 'work.latency': '响应时间', 'work.more': '更多筛选',
+    'work.anonHelp': '高匿代理会隐藏你的原始 IP，也不会向目标网站表明代理身份。',
+    'work.clearAll': '清空全部筛选', 'work.fastestFirst': '默认按响应速度排序 · 勾选可导出指定代理',
+    'work.customSort': '自定义排序 · 勾选可导出指定代理', 'work.clearSelection': '取消选择',
+    'work.format': '复制 / TXT 格式', 'work.copyResults': '复制结果', 'work.exportTxt': '导出 TXT',
+    'work.selectPage': '选择本页全部代理', 'work.loading': '正在加载最新代理数据…',
+    'work.perPage': '每页条数', 'work.previous': '上一页', 'work.next': '下一页',
+    'work.copyApi': '复制 API 链接', 'work.openApi': '打开 ↗', 'work.coverage': '连接世界各地',
+    'work.coverageHint': '点击国家 / 地区，即可筛选上方列表。', 'work.viewAll': '查看全部', 'work.showLess': '收起',
+    'work.apiTitle': '从代理列表，到你的应用。', 'work.apiHelp': '通过 API 自动获取代理列表，支持 JSON 和 TXT 格式，无需申请密钥。',
+    'work.apiDocs': '查看 API 文档', 'work.poolHelp': '根据你的 IP，分配固定的代理池。',
+    'work.sourceDetails': '查看来源 ↗', 'work.snapshotNote': '可用状态基于最近一次检测，实际连接情况可能变化。',
+    'work.uniqueCount': '{n} 个独立 IP 地址', 'work.poolShare': '占当前代理池的 {n}%',
+    'work.sources': '最近一次更新：{total} 个来源中有 {ok} 个响应成功', 'work.allProtocols': '全部协议',
+    'work.searchChip': '搜索：{q}', 'work.removeFilter': '移除筛选：{label}',
+    'work.selectedCount': '已选择 {n} 条代理', 'work.resultCount': '找到 {n} 条代理',
+    'work.selectedHint': '复制和导出仅包含已勾选的代理。', 'work.copySelected': '复制已选',
+    'work.copyAddress': '复制 {address}', 'work.selectAddress': '选择 {address}', 'work.unmeasured': '未测量',
+    'work.noMatches': '没有符合条件的代理', 'work.noMatchesHint': '试试其他国家或协议，也可以清空筛选后重新选择。',
+    'work.noData': '当前快照暂无代理', 'work.noDataHint': '请在下一次代理池更新后刷新查看。',
+    'work.range': '第 {start}–{end} 条，共 {total} 条', 'work.filterCountry': '筛选{country}的代理', 'work.noCountries': '暂无国家 / 地区信息。',
+    'work.copyFailed': '复制失败，请重试或使用导出功能。', 'work.downloaded': '已导出 {n} 条代理，格式为 {format}。',
+    'work.loadFailed': '代理数据加载失败', 'work.loadFailedHint': '请检查网络连接后重试。', 'work.retry': '重新加载',
+    'work.snapshot': '最近一次更新', 'work.copiedCount': '已复制 {n} 条代理。', 'work.apiCopied': '已复制 API 链接。', 'work.filtersCopied': '已复制链接，打开即可恢复当前筛选。',
+    'work.speed.fast': '高速 · 小于 1 秒', 'work.speed.medium': '中速 · 1–3 秒', 'work.speed.slow': '较慢 · ≥ 3 秒', 'work.speed.unknown': '未测量',
+    'work.anon.elite': '高匿', 'work.anon.anonymous': '匿名', 'work.anon.transparent': '透明', 'work.anon.unknown': '未知',
+    'work.themeDark': '切换到深色模式', 'work.themeLight': '切换到浅色模式',
+    'poolpage.title': '你的代理池，', 'poolpage.titleGrad': '随时准备连接。',
+    'poolpage.lede': '根据你的 IP，从 {pools} 个共享池中分配一个。相同标识会分配到同一个池，池内代理随更新变化。也可以输入 IP 或自定义标识来选择。',
+    'poolpage.sourcelabel.random': '浏览器标识（暂时无法检测公网 IP）',
+    'api.heroTitle1': '简单的 API，', 'api.heroTitle2': '直接接入你的应用。'
+  });
+
   const SUPPORTED = Object.keys(DICT);
 
   function detect() {
@@ -396,6 +483,11 @@
   function setLang(lang) {
     if (!SUPPORTED.includes(lang)) return;
     current = lang;
+    const url = new URL(global.location.href);
+    if (url.searchParams.has('lang')) {
+      url.searchParams.set('lang', lang);
+      global.history.replaceState(null, '', url);
+    }
     try { global.localStorage.setItem(STORAGE, lang); } catch (e) { /* ignore */ }
     apply();
     global.dispatchEvent(new CustomEvent("pspm:lang", { detail: { lang } }));

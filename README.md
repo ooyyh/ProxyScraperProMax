@@ -103,6 +103,29 @@ python -m http.server 8080 --directory docs
 
 Open <http://localhost:8080>.
 
+### Web workspace
+
+The explorer uses one result set for search, protocol / country / network filters,
+copying and TXT / JSON exports. Select individual rows (including across pages) to
+export a subset, or leave them unselected to export all matching results. TXT and
+copy default to `protocol://ip:port`; the format selector also offers `ip:port`.
+Changing a filter clears the selection. **Share filters** copies a URL that restores
+the current search and filters. Click a country or a summary card to filter the list,
+and press `/` to focus search. Light / dark appearance and EN / 中文 preferences persist.
+
+Browser regression checks use temporary fixtures and do not run the scraper or
+modify proxy data. With Chrome installed:
+
+```bash
+uv run --no-project --with playwright --with pyyaml python scripts/check-ui.py
+```
+
+To rebuild the HTML / CSS / JS using an existing `docs/api/v1` snapshot:
+
+```bash
+uv run --no-project --with pyyaml python -c "from pathlib import Path; import json; from src.config import load_config; from src.site import build_site; root=Path.cwd(); build_site(load_config('config.yaml', root=root), json.loads((root/'docs/api/v1/meta.json').read_text())['generated_at'])"
+```
+
 ### Useful flags
 
 | Flag | Meaning |

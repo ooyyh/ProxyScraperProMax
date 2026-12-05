@@ -13,30 +13,11 @@
   }
 
   async function copyText(text) {
-    try {
-      await navigator.clipboard.writeText(text);
-      return true;
-    } catch (e) {
-      const area = document.createElement("textarea");
-      area.value = text;
-      area.style.position = "fixed";
-      area.style.opacity = "0";
-      document.body.appendChild(area);
-      area.select();
-      let ok = false;
-      try { ok = document.execCommand("copy"); } catch (err) { ok = false; }
-      document.body.removeChild(area);
-      return ok;
-    }
+    return PSPM.copyText(text);
   }
 
   function flash(button, text) {
-    if (!button) return;
-    const original = button.dataset.original || button.textContent;
-    button.dataset.original = original;
-    button.textContent = text;
-    clearTimeout(button._flashTimer);
-    button._flashTimer = setTimeout(() => { button.textContent = original; }, 1500);
+    PSPM.flash(button, text);
   }
 
   async function init() {

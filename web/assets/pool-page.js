@@ -10,7 +10,7 @@
   const fmt = PSPM.fmt;
   const ccBadge = PSPM.ccBadge;
 
-  const state = { meta: {}, pools: [], resolved: null, pool: 0, forced: null };
+  const state = { meta: {}, pools: [], resolved: null, pool: 0, forced: null, sampleRequest: 0 };
 
   async function fetchJSON(url) {
     const response = await fetch(url, { cache: "no-store" });
@@ -92,11 +92,13 @@
   }
 
   async function renderSample(pool) {
+    const request = ++state.sampleRequest;
     const pad = PoolRouter.pad(pool);
     const body = $("pool-sample-rows");
     body.innerHTML = '<tr><td colspan="6" style="padding:24px;text-align:center;color:var(--dim)">' + esc(t("common.loading")) + '</td></tr>';
     try {
       const data = await fetchJSON("api/v1/pools/" + pad + ".json");
+      if (request !== state.sampleRequest) return;
       const proxies = Array.isArray(data) ? data : (data.proxies || []);
       const rows = proxies.slice().sort((a, b) => {
         const av = a.speed_ms > 0 ? a.speed_ms : Infinity;
@@ -107,6 +109,7 @@
         ? rows.map(sampleRow).join("")
         : '<tr><td colspan="6" style="padding:24px;text-align:center;color:var(--dim)">' + esc(t("builder.empty")) + '</td></tr>';
     } catch (error) {
+      if (request !== state.sampleRequest) return;
       body.innerHTML = '<tr><td colspan="6" style="padding:24px;text-align:center;color:var(--red)">' + esc(t("common.unavailable")) + '</td></tr>';
     }
   }
@@ -158,25 +161,37 @@
       $("pool-meta").textContent = t("common.unavailable");
     }
 
+    $("pool-key-input").addEventListener("keydown", (event) => {
+      if (event.key === "Enter") { event.preventDefault(); $("use-key").click(); }
+    });
     $("use-key").addEventListener("click", async () => {
       const value = $("pool-key-input").value.trim();
-      if (!value) return;
+      if (!value) { $("pool-key-input").focus(); return; }
       PoolRouter.setKey(value);
       state.forced = null;
       state.resolved = { key: value, source: "manual" };
       $("key-source").textContent = sourceLabel("manual");
-      history.replaceState(null, "", "?key=" + encodeURIComponent(value));
+      const url = new URL(location.href); url.searchParams.delete("pool"); url.searchParams.set("key", value);
+      history.replaceState(null, "", url);
       await render(PoolRouter.poolOf(value));
     });
 
     $("detect-key").addEventListener("click", async () => {
+      const button = $("detect-key");
+      button.disabled = true;
+      button.setAttribute("aria-busy", "true");
+      const label = button.textContent;
+      button.textContent = t("common.loading");
+      try {
       PoolRouter.clearKey();
       state.forced = null;
       state.resolved = await PoolRouter.resolveKey({ force: true });
       $("pool-key-input").value = state.resolved.key;
       $("key-source").textContent = sourceLabel(state.resolved.source);
-      history.replaceState(null, "", "?key=" + encodeURIComponent(state.resolved.key));
+      const url = new URL(location.href); url.searchParams.delete("pool"); url.searchParams.set("key", state.resolved.key);
+      history.replaceState(null, "", url);
       await render(PoolRouter.poolOf(state.resolved.key));
+      } finally { button.disabled = false; button.removeAttribute("aria-busy"); button.textContent = label; }
     });
 
     $("copy-pool-list").addEventListener("click", async () => {
@@ -188,8 +203,8 @@
           return r.text();
         });
         const count = text.split("\n").filter(Boolean).length;
-        await PSPM.copyText(text);
-        PSPM.flash(button, t("common.copiedN", { n: fmt(count) }));
+        const ok = await PSPM.copyText(text);
+        PSPM.flash(button, ok ? t("common.copiedN", { n: fmt(count) }) : t("work.copyFailed"));
       } catch (error) {
         PSPM.flash(button, t("common.failed"));
       }
@@ -203,8 +218,8 @@
           if (!r.ok) throw new Error("HTTP " + r.status);
           return r.text();
         });
-        await PSPM.copyText(text);
-        PSPM.flash(button, t("common.copiedN", { n: "JSON" }));
+        const ok = await PSPM.copyText(text);
+        PSPM.flash(button, ok ? t("common.copiedN", { n: "JSON" }) : t("work.copyFailed"));
       } catch (error) {
         PSPM.flash(button, t("common.failed"));
       }
