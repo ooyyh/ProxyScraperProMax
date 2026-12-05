@@ -1,41 +1,41 @@
 {
- "generated_at": "2026-12-05T12:30:17Z",
- "total": 878,
- "unique_ips": 740,
- "countries": 62,
+ "generated_at": "2026-12-05T13:30:22Z",
+ "total": 943,
+ "unique_ips": 813,
+ "countries": 60,
  "by_protocol": {
-  "http": 635,
-  "https": 111,
-  "socks4": 54,
-  "socks5": 183
+  "http": 680,
+  "https": 104,
+  "socks4": 52,
+  "socks5": 207
  },
  "by_kind": {
-  "residential": 497,
-  "datacenter": 357,
-  "mobile": 24,
+  "residential": 563,
+  "datacenter": 365,
+  "mobile": 15,
   "unknown": 0
  },
  "by_speed": {
-  "fast": 494,
-  "medium": 211,
-  "slow": 173,
+  "fast": 484,
+  "medium": 225,
+  "slow": 234,
   "unknown": 0
  },
  "pools": 16,
  "sources": {
   "total": 1767,
-  "ok": 504,
-  "failed": 1263,
-  "parsed": 106116
+  "ok": 506,
+  "failed": 1261,
+  "parsed": 112579
  },
  "validation": {
   "candidates": 20000,
-  "prechecked": 4416,
-  "checked": 4416,
-  "alive": 878,
-  "dead": 3538,
-  "duration_seconds": 171.8,
-  "exported": 878
+  "prechecked": 4566,
+  "checked": 4566,
+  "alive": 943,
+  "dead": 3623,
+  "duration_seconds": 167.7,
+  "exported": 943
  },
- "runner_ip": "172.202.175.120"
+ "runner_ip": "172.182.193.105"
 }
