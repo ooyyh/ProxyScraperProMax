@@ -12,8 +12,13 @@
   }
 
   function flag(cc) {
-    if (!cc || cc.length !== 2 || cc === "ZZ") return "🏳️";
-    return String.fromCodePoint(...[...cc.toUpperCase()].map((c) => 127397 + c.charCodeAt(0)));
+    if (!cc || cc.length !== 2 || cc === "ZZ") return "";
+    return String(cc).toUpperCase();
+  }
+
+  function ccBadge(cc) {
+    if (!cc || cc === "ZZ") return '<span class="cc-badge">--</span>';
+    return '<span class="cc-badge">' + esc(String(cc).toUpperCase()) + '</span>';
   }
 
   function formatDate(value, lang) {
@@ -92,6 +97,7 @@
     fmt: fmt,
     esc: esc,
     flag: flag,
+    ccBadge: ccBadge,
     formatDate: formatDate,
     kindLabel: kindLabel,
     protoLabel: protoLabel,

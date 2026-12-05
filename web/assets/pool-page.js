@@ -8,7 +8,7 @@
   const t = (key, vars) => (window.I18N ? window.I18N.t(key, vars) : key);
   const esc = PSPM.esc;
   const fmt = PSPM.fmt;
-  const flag = PSPM.flag;
+  const ccBadge = PSPM.ccBadge;
 
   const state = { meta: {}, pools: [], resolved: null, pool: 0, forced: null };
 
@@ -84,7 +84,7 @@
     return "<tr>" +
       '<td><button class="addr" data-copy="' + esc(proxy.address) + '">' + esc(proxy.address) + "</button></td>" +
       '<td><span class="proto proto-' + esc(proxy.protocol) + '">' + esc(proxy.protocol) + "</span></td>" +
-      '<td>' + flag(proxy.country_code) + " " + esc(proxy.country || proxy.country_code || "Unknown") + "</td>" +
+      '<td>' + ccBadge(proxy.country_code) + " " + esc(proxy.country || proxy.country_code || "Unknown") + "</td>" +
       '<td><span class="kind kind-' + esc(proxy.kind) + '">' + esc(PSPM.kindLabel(proxy.kind)) + "</span></td>" +
       "<td>" + speed + "</td>" +
       '<td><button class="copy" data-copy="' + esc(proxy.address) + '">' + esc(t("common.copy")) + "</button></td>" +
@@ -124,6 +124,8 @@
     const lang = window.I18N ? window.I18N.lang : "en";
     $("pool-updated").textContent = PSPM.formatDate(when, lang);
     $("footer-updated").textContent = PSPM.formatDate(when, lang);
+    const lede = $("pool-lede");
+    if (lede && window.I18N) lede.textContent = window.I18N.t("poolpage.lede", { pools: POOLS });
   }
 
   async function init() {

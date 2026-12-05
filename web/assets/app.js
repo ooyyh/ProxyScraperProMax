@@ -8,7 +8,7 @@
   const t = (key, vars) => (window.I18N ? window.I18N.t(key, vars) : key);
   const esc = PSPM.esc;
   const fmt = PSPM.fmt;
-  const flag = PSPM.flag;
+  const ccBadge = PSPM.ccBadge;
 
   const state = {
     all: [],
@@ -104,7 +104,7 @@
     // Country list — sorted by count, already from catalog
     const countryItems = (catalog.countries || [])
       .filter((c) => c.code !== "ZZ")
-      .map((c) => ({ value: c.code, label: flag(c.code) + " " + (c.name || c.code) + " (" + fmt(c.total) + ")" }));
+      .map((c) => ({ value: c.code, label: (c.code || "") + " · " + (c.name || c.code) + " (" + fmt(c.total) + ")" }));
 
     fillSelect($("build-country"), countryItems, "country.all");
 
@@ -327,7 +327,7 @@
         ? "api/v1/type/unknown.txt"
         : "api/v1/country/" + encodeURIComponent(country.code) + ".txt";
       return '<a class="country-card" href="' + href + '">' +
-        '<div class="cc">' + flag(country.code) + ' <b>' + esc(country.code) + '</b></div>' +
+        '<div class="cc">' + ccBadge(country.code) + ' <b>' + esc(country.code) + '</b></div>' +
         '<div class="cname">' + esc(country.name || country.code) + '</div>' +
         '<div class="cbar"><span style="width:' + width + '%"></span></div>' +
         '<div class="cmeta">' + fmt(country.total) + ' · ' +
@@ -408,7 +408,7 @@
     return "<tr>" +
       '<td><button class="addr" data-copy="' + esc(proxy.address) + '">' + esc(proxy.address) + "</button></td>" +
       '<td><span class="proto proto-' + esc(proxy.protocol) + '">' + esc(proxy.protocol) + "</span></td>" +
-      '<td>' + flag(proxy.country_code) + " " + esc(proxy.country || proxy.country_code || "Unknown") + "</td>" +
+      '<td>' + ccBadge(proxy.country_code) + " " + esc(proxy.country || proxy.country_code || "Unknown") + "</td>" +
       '<td><span class="kind kind-' + esc(proxy.kind) + '">' + esc(PSPM.kindLabel(proxy.kind)) + "</span></td>" +
       "<td>" + esc(proxy.anonymity || "unknown") + "</td>" +
       "<td>" + speed + "</td>" +

@@ -39,7 +39,7 @@
     <div class="hero-copy">
       <div class="eyebrow"><span class="dot"></span> <span data-i18n="poolpage.eyebrow">IP-routed pool</span> · <span id="pool-updated">…</span></div>
       <h1><span data-i18n="poolpage.title">Your pool</span><br /><span class="grad" data-i18n="poolpage.titleGrad">Only yours.</span></h1>
-      <p class="lede" data-i18n="poolpage.lede">
+      <p class="lede" id="pool-lede" data-i18n="poolpage.lede">
         The router hashes your public IP into one of the pools. Different IPs land in
         different pools, so clients spread across the whole live pool without coordination.
       </p>
@@ -67,7 +67,7 @@
   </section>
 
   <section class="stat-grid" aria-label="Assigned pool statistics">
-    <div class="stat"><span data-i18n="poolpage.poolproxies">Pool proxies</span><b id="pool-total">—</b><small data-i18n="stats.total">Total live</small></div>
+    <div class="stat"><span data-i18n="poolpage.poolproxies">Pool proxies</span><b id="pool-total">—</b><small data-i18n="poolpage.live">live</small></div>
     <div class="stat res"><span data-i18n="stats.residential">Residential</span><b id="pool-residential">—</b><small data-i18n="common.home">home / ISP</small></div>
     <div class="stat dc"><span data-i18n="stats.datacenter">Datacenter</span><b id="pool-datacenter">—</b><small data-i18n="common.hosting">hosting / cloud</small></div>
     <div class="stat mob"><span data-i18n="stats.mobile">Mobile</span><b id="pool-mobile">—</b><small data-i18n="common.cellular">cellular</small></div>

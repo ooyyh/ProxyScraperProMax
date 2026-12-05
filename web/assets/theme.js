@@ -46,7 +46,9 @@
   }
 
   // Apply immediately (before DOM is ready) to avoid a flash.
-  apply(stored());
+  const params = new URLSearchParams(global.location.search);
+  const queryTheme = params.get("theme");
+  apply(VALID.includes(queryTheme) ? queryTheme : stored());
 
   if (global.matchMedia) {
     const mq = global.matchMedia("(prefers-color-scheme: light)");
