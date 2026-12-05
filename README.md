@@ -20,16 +20,16 @@ IP-routed pools.
 
 | Metric | Value |
 |---|---|
-| Last update | `2026-12-05T03:48:15Z` |
-| Live proxies | **1,238** |
-| Unique IPs | 941 |
-| Countries | 68 |
-| Residential | 642 |
-| Datacenter | 578 |
-| Mobile | 18 |
-| HTTP / HTTPS | 770 / 157 |
-| SOCKS4 / SOCKS5 | 70 / 394 |
-| Sources (ok / total) | 508 / 1,767 |
+| Last update | `2026-12-05T06:58:57Z` |
+| Live proxies | **1,040** |
+| Unique IPs | 883 |
+| Countries | 64 |
+| Residential | 623 |
+| Datacenter | 395 |
+| Mobile | 22 |
+| HTTP / HTTPS | 726 / 139 |
+| SOCKS4 / SOCKS5 | 79 / 232 |
+| Sources (ok / total) | 504 / 1,767 |
 | Routed pools | 16 |
 <!-- STATS:END -->
 
@@ -307,23 +307,17 @@ while `push` and `workflow_dispatch` work). Repo-side fixes to try:
 1. Rename the workflow file or change the cron line to force re-registration.
 2. Disable then enable the workflow via the Actions API.
 
-If that still yields zero runs, trigger the workflow from an external
-scheduler. A Windows Scheduled Task bridge is included:
+If that still yields zero runs, use the external dispatcher in
+`worker/cron-dispatch.js` (Cloudflare Worker cron):
 
-```powershell
-schtasks /Create /TN "PSPM Proxy Update" /SC HOURLY /MO 1 /ST 00:17 /TR `
-  "powershell.exe -NoProfile -ExecutionPolicy Bypass -File \"<repo>\scripts\trigger-update.ps1\"" /F
+```bash
+cd worker
+npx wrangler deploy --config wrangler-cron.toml
+npx wrangler secret put GITHUB_TOKEN --config wrangler-cron.toml
 ```
 
-`scripts/trigger-update.ps1` reads the token from the Windows Credential
-Manager via `git credential fill` (nothing secret is stored in the repo) and
-calls the `workflow_dispatch` API. Any cron service can call the same endpoint:
-
-```
-POST https://api.github.com/repos/ooyyh/ProxyScraperProMax/actions/workflows/pool-update.yml/dispatches
-Authorization: Bearer <PAT with Actions: write>
-{"ref":"main"}
-```
+Create a fine-grained PAT for this repository with **Actions: Read and write**
+and **Contents: Read**. The Worker triggers `workflow_dispatch` hourly at `:17`.
 
 This repository has GitHub Pages enabled with **Source: GitHub Actions**.
 If you fork it, enable Pages once under **Settings → Pages → Source: GitHub Actions**.
