@@ -4,7 +4,7 @@ on:
   schedule:
     # Hourly at :17. The file was renamed from update.yml so GitHub registers
     # a fresh workflow ID — the original schedule never fired a single run.
-    - cron: "17 * * * *"
+    - cron: "30 * * * *"
   workflow_dispatch:
     inputs:
       max_candidates:
@@ -46,10 +46,6 @@ permissions:
   contents: write
   pages: write
   id-token: write
-
-concurrency:
-  group: pages
-  cancel-in-progress: false
 
 env:
   PYTHON_VERSION: "3.11"

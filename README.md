@@ -292,7 +292,7 @@ Comcast, Verizon, China Telecom, Jio, etc.) when ip-api is unavailable.
 
 `.github/workflows/pool-update.yml`:
 
-- Runs hourly (`17 * * * *`) and on manual dispatch.
+- Runs hourly (`30 * * * *`) and on manual dispatch.
 - Restores `data/geo_cache.json` + `data/last_alive.json` from `actions/cache`.
 - Scrapes, validates, enriches, exports, commits `README.md` + `data/state.json`.
 - Uploads `docs/` as a Pages artifact and deploys it.
@@ -384,5 +384,6 @@ sources:
 ## License
 
 MIT 漏 2026 ooyyh
+
 
 
