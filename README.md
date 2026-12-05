@@ -292,14 +292,35 @@ Comcast, Verizon, China Telecom, Jio, etc.) when ip-api is unavailable.
 
 `.github/workflows/pool-update.yml`:
 
-- Runs hourly (`7 * * * *`) and on manual dispatch.
+- Runs hourly (`17 * * * *`) and on manual dispatch.
 - Restores `data/geo_cache.json` + `data/last_alive.json` from `actions/cache`.
 - Scrapes, validates, enriches, exports, commits `README.md` + `data/state.json`.
 - Uploads `docs/` as a Pages artifact and deploys it.
 - Manual inputs: candidate/alive/geo caps, provider sample size, skip geo.
 
+### If the schedule never fires
+
+GitHub's scheduler can silently never trigger `schedule` events for some
+accounts/repositories (verified here across several repos: zero `schedule` runs
+while `push` and `workflow_dispatch` work). Repo-side fixes to try:
+
+1. Rename the workflow file or change the cron line to force re-registration.
+2. Disable then enable the workflow via the Actions API.
+
+If that still yields zero runs, use the external dispatcher in
+`worker/cron-dispatch.js` (Cloudflare Worker cron):
+
+```bash
+cd worker
+npx wrangler deploy --config wrangler-cron.toml
+npx wrangler secret put GITHUB_TOKEN --config wrangler-cron.toml
+```
+
+Create a fine-grained PAT for this repository with **Actions: Read and write**
+and **Contents: Read**. The Worker triggers `workflow_dispatch` hourly at `:17`.
+
 This repository has GitHub Pages enabled with **Source: GitHub Actions**.
-If you fork it, enable Pages once under **Settings 鈫?Pages 鈫?Source: GitHub Actions**.
+If you fork it, enable Pages once under **Settings → Pages → Source: GitHub Actions**.
 
 ## Configuration
 
