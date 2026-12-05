@@ -66,7 +66,7 @@ IP-routed pools.
 - Pool router page: detects public IP, shows assigned pool, copies the list.
 - Cloudflare Worker router for true server-side IP routing (matrix paths supported).
 - Geo cache and previous-alive cache persisted via `actions/cache`.
-- GitHub Actions workflow every 3 hours, with manual dispatch controls.
+- GitHub Actions workflow hourly, with manual dispatch controls.
 
 ## Architecture
 
@@ -291,7 +291,7 @@ Comcast, Verizon, China Telecom, Jio, etc.) when ip-api is unavailable.
 
 `.github/workflows/update.yml`:
 
-- Runs every 3 hours (`23 */3 * * *`) and on manual dispatch.
+- Runs hourly (`7 * * * *`) and on manual dispatch.
 - Restores `data/geo_cache.json` + `data/last_alive.json` from `actions/cache`.
 - Scrapes, validates, enriches, exports, commits `README.md` + `data/state.json`.
 - Uploads `docs/` as a Pages artifact and deploys it.

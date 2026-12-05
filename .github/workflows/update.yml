@@ -2,8 +2,10 @@ name: Update Proxy Pool & Deploy Pages
 
 on:
   schedule:
-    # Every 3 hours at :23 UTC
-    - cron: "23 */3 * * *"
+    # Hourly at :07 (off the congested top-of-hour, when GitHub's scheduler
+    # is most likely to delay or drop runs). Changing the cron also
+    # re-registers the schedule, which fixes repos whose cron never engaged.
+    - cron: "7 * * * *"
   workflow_dispatch:
     inputs:
       max_candidates:
