@@ -1,7 +1,7 @@
 ﻿# ProxyScraper ProMax
 
 [![Update Proxy Pool](https://github.com/ooyyh/ProxyScraperProMax/actions/workflows/pool-update.yml/badge.svg)](https://github.com/ooyyh/ProxyScraperProMax/actions/workflows/pool-update.yml)
-[![GitHub Pages](https://img.shields.io/badge/pages-live-5eead4)](https://blog.ooyyh.x10.bz/ProxyScraperProMax/)
+[![GitHub Pages](https://img.shields.io/badge/pages-live-5eead4)](https://ip.ooyyh.cc.cd/)
 [![License: MIT](https://img.shields.io/badge/license-MIT-818cf8)](LICENSE)
 [![Python 3.10+](https://img.shields.io/badge/python-3.10%2B-3776ab)](https://www.python.org/)
 
@@ -10,8 +10,8 @@ FOFA-discovered proxy pool managers and provider pages, async validation,
 country + residential/datacenter/mobile classification, and deterministic
 IP-routed pools.
 
-**Live site:** <https://blog.ooyyh.x10.bz/ProxyScraperProMax/>
-**Static API:** <https://blog.ooyyh.x10.bz/ProxyScraperProMax/api/v1/meta.json>
+**Live site:** <https://ip.ooyyh.cc.cd/>
+**Static API:** <https://ip.ooyyh.cc.cd/api/v1/meta.json>
 
 ---
 
@@ -158,7 +158,7 @@ git-ignored to keep the repository small.
 ## API examples
 
 ```bash
-BASE="https://blog.ooyyh.x10.bz/ProxyScraperProMax"
+BASE="https://ip.ooyyh.cc.cd"
 
 # whole pool
 curl -s "$BASE/api/v1/all.txt"
@@ -363,4 +363,5 @@ sources:
 ## License
 
 MIT 漏 2026 ooyyh
+
 

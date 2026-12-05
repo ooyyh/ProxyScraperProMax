@@ -3,5 +3,5 @@ main = "pool-router.js"
 compatibility_date = "2026-01-01"
 
 [vars]
-PAGES_BASE = "https://blog.ooyyh.x10.bz/ProxyScraperProMax"
+PAGES_BASE = "https://ip.ooyyh.cc.cd"
 POOLS = "16"

@@ -65,7 +65,7 @@ output:
   seeds_dir: data/seeds
   site_title: "ProxyScraper ProMax"
   repo_url: "https://github.com/ooyyh/ProxyScraperProMax"
-  pages_url: "https://blog.ooyyh.x10.bz/ProxyScraperProMax"
+  pages_url: "https://ip.ooyyh.cc.cd"
 
 # Merge alive proxies from the previous run (when data/last_alive.json exists)
 include_previous: true
