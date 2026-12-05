@@ -307,17 +307,23 @@ while `push` and `workflow_dispatch` work). Repo-side fixes to try:
 1. Rename the workflow file or change the cron line to force re-registration.
 2. Disable then enable the workflow via the Actions API.
 
-If that still yields zero runs, use the external dispatcher in
-`worker/cron-dispatch.js` (Cloudflare Worker cron):
+If that still yields zero runs, trigger the workflow from an external
+scheduler. A Windows Scheduled Task bridge is included:
 
-```bash
-cd worker
-npx wrangler deploy --config wrangler-cron.toml
-npx wrangler secret put GITHUB_TOKEN --config wrangler-cron.toml
+```powershell
+schtasks /Create /TN "PSPM Proxy Update" /SC HOURLY /MO 1 /ST 00:17 /TR `
+  "powershell.exe -NoProfile -ExecutionPolicy Bypass -File \"<repo>\scripts\trigger-update.ps1\"" /F
 ```
 
-Create a fine-grained PAT for this repository with **Actions: Read and write**
-and **Contents: Read**. The Worker triggers `workflow_dispatch` hourly at `:17`.
+`scripts/trigger-update.ps1` reads the token from the Windows Credential
+Manager via `git credential fill` (nothing secret is stored in the repo) and
+calls the `workflow_dispatch` API. Any cron service can call the same endpoint:
+
+```
+POST https://api.github.com/repos/ooyyh/ProxyScraperProMax/actions/workflows/pool-update.yml/dispatches
+Authorization: Bearer <PAT with Actions: write>
+{"ref":"main"}
+```
 
 This repository has GitHub Pages enabled with **Source: GitHub Actions**.
 If you fork it, enable Pages once under **Settings → Pages → Source: GitHub Actions**.
