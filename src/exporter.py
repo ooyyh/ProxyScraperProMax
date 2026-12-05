@@ -138,6 +138,20 @@ def _source_stats(results: list[SourceResult]) -> list[dict]:
     return stats
 
 
+def _origin_breakdown(source_stats: list[dict]) -> list[dict]:
+    grouped: dict[str, dict] = {}
+    for item in source_stats:
+        bucket = grouped.setdefault(item.get("origin") or "public", {"total": 0, "ok": 0, "parsed": 0})
+        bucket["total"] += 1
+        if item.get("ok"):
+            bucket["ok"] += 1
+        bucket["parsed"] += int(item.get("parsed") or 0)
+    return [
+        {"origin": origin, **counts}
+        for origin, counts in sorted(grouped.items(), key=lambda kv: -kv[1]["total"])
+    ]
+
+
 def _build_meta(
     proxies: list[Proxy],
     countries: list[dict],
@@ -191,6 +205,7 @@ def _build_meta(
             "ok": sum(1 for s in source_stats if s["ok"]),
             "failed": sum(1 for s in source_stats if not s["ok"]),
             "parsed": sum(s["parsed"] for s in source_stats),
+            "origins": _origin_breakdown(source_stats),
             "top": top_sources,
         },
         "validation": validation_stats,
@@ -243,6 +258,7 @@ def _update_readme(readme_path: Path, meta: dict) -> None:
         f"| Mobile | {meta['by_kind']['mobile']:,} |\n"
         f"| HTTP / HTTPS | {meta['by_protocol']['http']:,} / {meta['by_protocol']['https']:,} |\n"
         f"| SOCKS4 / SOCKS5 | {meta['by_protocol']['socks4']:,} / {meta['by_protocol']['socks5']:,} |\n"
+        f"| Sources (ok / total) | {meta['sources']['ok']:,} / {meta['sources']['total']:,} |\n"
         f"| Routed pools | {meta['pools_count']} |\n"
         "<!-- STATS:END -->"
     )

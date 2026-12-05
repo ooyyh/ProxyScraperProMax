@@ -60,6 +60,10 @@
     $("stat-fast").textContent = fmt(bySpeed.fast || 0);
     $("stat-fast-sub").textContent = fmt(bySpeed.medium || 0) + " " + t("speed.medium").toLowerCase();
 
+    const src = meta.sources || {};
+    $("stat-sources").textContent = fmt(src.total || 0);
+    $("stat-sources-sub").textContent = fmt(src.ok || 0) + " ok · " + fmt(src.parsed || 0) + " " + t("common.parsed");
+
     $("hero-total").textContent = fmt(meta.total || 0);
     $("hero-countries").textContent = fmt(meta.countries || 0);
 
@@ -275,6 +279,41 @@
   }
 
   /* ------------------------------------------------------------------ */
+  /* Sources                                                            */
+  /* ------------------------------------------------------------------ */
+
+  function sourceOriginLabel(origin) {
+    const map = {
+      "public": "🏷️ " + t("sources.public"),
+      "fofa-provider": "FOFA " + t("sources.providers"),
+      "fofa-api": "FOFA " + t("sources.api"),
+      "fofa-endpoint": "FOFA " + t("sources.endpoints"),
+      "fofa-pool": "FOFA " + t("sources.pools"),
+      "fofa-sub": "FOFA " + t("sources.subs")
+    };
+    return map[origin] || origin;
+  }
+
+  function renderSources() {
+    const sources = state.meta.sources || {};
+    const origins = sources.origins || [];
+    const grid = $("source-breakdown");
+    if (grid) {
+      grid.innerHTML = origins.map((o) =>
+        '<div class="stat"><span>' + esc(sourceOriginLabel(o.origin)) + '</span><b>' + fmt(o.total) + '</b>' +
+        '<small><span class="t-ok">' + fmt(o.ok) + ' ok</span> · ' + fmt(o.parsed) + ' ' + esc(t("common.parsed")) + '</small></div>'
+      ).join("");
+    }
+    const tags = $("source-tags");
+    if (tags) {
+      const top = (sources.top || []).slice(0, 24);
+      tags.innerHTML = top.map((s) =>
+        '<span class="source-tag"><b>' + esc(s.name) + '</b> ' + fmt(s.parsed) + '</span>'
+      ).join("");
+    }
+  }
+
+  /* ------------------------------------------------------------------ */
   /* Countries                                                          */
   /* ------------------------------------------------------------------ */
 
@@ -457,6 +496,7 @@
       buildSelectOptions();
       renderBuilder();
       renderCountries();
+      renderSources();
       applyExplorerFilters();
     });
   }
@@ -485,6 +525,7 @@
       buildSelectOptions();
       renderBuilder();
       renderCountries();
+      renderSources();
       await renderPoolCard();
       updateSortHeaders();
       applyExplorerFilters();

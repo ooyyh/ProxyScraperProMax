@@ -76,6 +76,7 @@
     <div class="stat mob"><span data-i18n="stats.mobile">Mobile</span><b id="stat-mobile">—</b><small id="stat-mobile-sub">…</small></div>
     <div class="stat"><span data-i18n="stats.countries">Countries</span><b id="stat-countries">—</b><small id="stat-countries-sub">…</small></div>
     <div class="stat"><span data-i18n="stats.fast">Fast &lt; 1s</span><b id="stat-fast">—</b><small id="stat-fast-sub">…</small></div>
+    <div class="stat"><span data-i18n="stats.sources">Sources</span><b id="stat-sources">—</b><small id="stat-sources-sub">…</small></div>
   </section>
 
   <section class="panel" id="builder">
@@ -175,6 +176,18 @@
       <a class="btn ghost small" href="api/v1/countries.json">countries.json</a>
     </div>
     <div class="country-grid" id="country-grid"></div>
+  </section>
+
+  <section class="panel" id="sources">
+    <div class="panel-head">
+      <div>
+        <h2 data-i18n="sources.title">Sources</h2>
+        <p data-i18n="sources.subtitle">Public lists plus FOFA-discovered endpoints, pool managers and provider pages, all refreshed every run.</p>
+      </div>
+      <a class="btn ghost small" href="api/v1/sources.json">sources.json</a>
+    </div>
+    <div class="stat-grid" id="source-breakdown"></div>
+    <div class="source-tags" id="source-tags"></div>
   </section>
 
   <section class="panel" id="api">

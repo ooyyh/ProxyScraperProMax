@@ -37,6 +37,7 @@
       "common.cellular": "cellular",
       "common.geo": "geo-tagged",
       "common.validated": "validated",
+      "common.parsed": "parsed",
       "common.pool": "pool",
       "common.type": "Type",
       "common.country": "Country",
@@ -68,6 +69,7 @@
       "stats.mobile": "Mobile",
       "stats.countries": "Countries",
       "stats.fast": "Fast < 1s",
+      "stats.sources": "Sources",
 
       "builder.title": "Build your exact list",
       "builder.subtitle": "Pick protocol, country and type. Counts and downloads update instantly — this is how you get “HTTP · United States · residential”.",
@@ -106,6 +108,15 @@
 
       "countries.title": "Countries",
       "countries.subtitle": "One card per country, split by residential / datacenter / mobile. Click to open the list.",
+
+      "sources.title": "Sources",
+      "sources.subtitle": "Public lists plus FOFA-discovered endpoints, pool managers and provider pages, all refreshed every run.",
+      "sources.public": "Public lists",
+      "sources.providers": "Providers",
+      "sources.api": "API catalog",
+      "sources.endpoints": "Endpoints",
+      "sources.pools": "Pool hosts",
+      "sources.subs": "Subscriptions",
 
       "api.title": "Static API",
       "api.subtitle": "Plain JSON + TXT on GitHub Pages. No key, CORS-friendly.",
@@ -195,6 +206,7 @@
       "common.cellular": "移动网络",
       "common.geo": "已定位",
       "common.validated": "已测活",
+      "common.parsed": "解析",
       "common.pool": "池",
       "common.type": "类型",
       "common.country": "国家",
@@ -226,6 +238,7 @@
       "stats.mobile": "移动",
       "stats.countries": "国家/地区",
       "stats.fast": "低延迟 < 1s",
+      "stats.sources": "数据源",
 
       "builder.title": "精确构建你的列表",
       "builder.subtitle": "选择协议、国家、类型，数量和下载链接即时更新——这就是“HTTP · 美国 · 家宽”的取法。",
@@ -264,6 +277,15 @@
 
       "countries.title": "国家/地区",
       "countries.subtitle": "每个国家一张卡片，按家宽/机房/移动拆分。点击打开列表。",
+
+      "sources.title": "数据源",
+      "sources.subtitle": "公开列表 + FOFA 发现的数据端点、代理池管理端和提供页，每次运行全部刷新。",
+      "sources.public": "公开列表",
+      "sources.providers": "提供页",
+      "sources.api": "API 目录",
+      "sources.endpoints": "数据端点",
+      "sources.pools": "池主机",
+      "sources.subs": "订阅",
 
       "api.title": "静态接口",
       "api.subtitle": "GitHub Pages 上的 JSON + TXT，无需密钥，支持跨域。",
