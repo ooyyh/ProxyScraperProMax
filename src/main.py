@@ -126,8 +126,9 @@ def cap_candidates(proxies: list[Proxy], limit: int) -> list[Proxy]:
         return (-len(families), hashlib.sha256(p.url.encode()).digest())
 
     previous = sorted((p for p in proxies if "previous-run" in p.sources), key=rank)
-    selected = previous[:limit]
-    if len(selected) == limit:
+    # The limit budgets discovery, never evicts a previously verified node.
+    selected = list(previous)
+    if len(selected) >= limit:
         return selected
     groups: dict[str, deque] = defaultdict(deque)
     for proxy in sorted((p for p in proxies if "previous-run" not in p.sources), key=rank):
@@ -260,10 +261,17 @@ async def run(cfg: Config, args: argparse.Namespace) -> int:
 
     validation_stats["unique_discovered"] = unique_candidates
     validation_stats["not_checked_budget"] = max(0, unique_candidates - len(proxies))
+    validation_stats["previous_candidates"] = sum("previous-run" in p.sources for p in proxies)
+    validation_stats["previous_alive"] = sum("previous-run" in p.sources for p in alive)
+    validation_stats["new_alive"] = len(alive) - validation_stats["previous_alive"]
 
     geo = GeoEnricher(cfg, cfg.data_path / "geo_cache.json")
     await geo.enrich(alive)
 
+    # Carry every verified node into the next run. An optional public export
+    # limit must not erase healthy history from the rolling cache.
+    retained_alive = list(alive)
+    validation_stats["retained_for_next_run"] = len(retained_alive)
     alive = trim_alive(alive, cfg.max_alive)
     validation_stats["exported"] = len(alive)
     assign_pools(alive, cfg.pool_count)
@@ -277,7 +285,7 @@ async def run(cfg: Config, args: argparse.Namespace) -> int:
         generated_at=generated_at,
     )
     build_site(cfg, generated_at)
-    save_last_alive(cfg.data_path / "last_alive.json", alive, generated_at)
+    save_last_alive(cfg.data_path / "last_alive.json", retained_alive, generated_at)
 
     elapsed = time.monotonic() - started
     by_proto: dict[str, int] = {}

@@ -11,7 +11,7 @@ from aiohttp import web
 
 from src.config import Config, load_config
 from src.exporter import _source_stats
-from src.main import cap_candidates, dedupe, load_previous
+from src.main import cap_candidates, dedupe, load_previous, save_last_alive, trim_alive
 from src.models import Proxy
 from src.network import read_bounded
 from src.scraper import Scraper, SourceResult, normalize_protocol, parse_json
@@ -47,6 +47,28 @@ class CandidateTests(unittest.TestCase):
             previous = load_previous(path)
             self.assertEqual(set(previous[0].sources), {'publisher', 'previous-run'})
             self.assertFalse(previous[0].is_alive)
+
+    def test_verified_history_is_not_evicted_by_candidate_limit(self):
+        previous = [Proxy(f'1.1.1.{i}', 80, 'http', sources=['previous-run']) for i in range(1, 6)]
+        new = Proxy('8.8.8.8', 80, 'http', sources=['publisher'])
+        self.assertEqual({p.key for p in cap_candidates(previous + [new], 2)}, {p.key for p in previous})
+
+    def test_rolling_cache_keeps_survivors_and_adds_new_nodes(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / 'last_alive.json'
+            a = Proxy('1.1.1.1', 80, 'http', sources=['a'])
+            b = Proxy('8.8.8.8', 80, 'http', sources=['b'])
+            c = Proxy('8.8.4.4', 80, 'http', sources=['c'])
+            save_last_alive(path, [a, b], '2026-12-06T00:00:00Z')
+            candidates = cap_candidates(dedupe(load_previous(path) + [c]), 3)
+            self.assertEqual({p.address for p in candidates}, {a.address, b.address, c.address})
+            # Simulate B failing today's check; A survives and C is newly verified.
+            survivors = [p for p in candidates if p.address != b.address]
+            exported = trim_alive(survivors, 1)
+            self.assertEqual(len(exported), 1)
+            save_last_alive(path, survivors, '2026-12-06T01:00:00Z')
+            next_round = cap_candidates(load_previous(path), 1)
+            self.assertEqual({p.address for p in next_round}, {a.address, c.address})
 
     def test_registry_adds_24_unique_endpoints(self):
         old = {s.url for s in PUBLIC_SOURCES}

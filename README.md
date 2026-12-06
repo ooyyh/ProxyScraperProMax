@@ -35,7 +35,7 @@ IP-routed pools.
 
 ## What it does
 
-1. **Scrapes** ~90 curated public list/API endpoints plus FOFA seed catalogs
+1. **Scrapes** 120+ curated public list/API endpoints plus FOFA seed catalogs
    (verified data endpoints, self-hosted ProxyPool managers, provider pages and
    API/TXT candidates).
 2. **Validates** every candidate over HTTP/HTTPS/SOCKS4/SOCKS5 with a TCP
@@ -68,6 +68,47 @@ IP-routed pools.
 - Cloudflare Worker router for true server-side IP routing (matrix paths supported).
 - Geo cache and previous-alive cache persisted via `actions/cache`.
 - GitHub Actions workflow hourly, with manual dispatch controls.
+
+### Collection and validation quality
+
+- Source responses are read through EOF (bounded at 8 MB), including delayed
+  chunks. Up to 20,000 records are parsed per source. New protocol lists from
+  ProxyScrape, ErcinDedeoglu, ObcbO, SevenworksDev and r00tee complement direct
+  Proxifly feeds and missing HTTPS lists; each added URL was checked for a
+  successful response and parseable proxy records on 2026-12-06.
+- The 60,000-candidate budget prioritizes proxies verified in the previous run,
+  then distributes remaining capacity across HTTP and SOCKS. Multiple formats
+  from the same publisher count as one endorsement. HTTP and HTTPS-list entries
+  for one address share a candidate and receive a fresh CONNECT check.
+- Every successful run saves **all** verified nodes for the following run,
+  independently of the public export cap. Previously verified nodes cannot be
+  evicted by the candidate cap: if history exceeds the budget, all history is
+  rechecked and new discovery waits. Each next snapshot contains surviving old
+  nodes plus newly verified nodes. `previous_candidates`, `previous_alive`,
+  `new_alive` and `retained_for_next_run` make this rolling retention visible.
+- A proxy must return a valid public exit IP from an echo endpoint. TCP-only
+  reachability, login pages and arbitrary HTTP 200 responses do not qualify.
+  HTTPS is attempted even when plain HTTP fails, with certificate validation
+  enabled. Missing SOCKS support fails the run instead of publishing unchecked
+  proxies. Cached liveness and HTTPS claims are cleared before checking.
+- TCP and validation concurrency are bounded; each run retries at most 1,500
+  promising TCP failures and 1,500 transient validation failures with lower
+  concurrency. Judges rotate across independent echo services. Anonymity is
+  marked unknown unless the response provides evidence; response headers alone
+  do not establish elite anonymity.
+- `meta.json` reports candidates, TCP failures, application failures, recovered
+  proxies, judge health and per-judge error counts. `sources.json` adds `alive`
+  contributions and response truncation. Source totals distinguish responses
+  (`ok`), lists with records (`usable`) and sources contributing verified proxies
+  (`productive`). Contributions can overlap across sources. `survival_rate` is
+  verified proxies divided by candidates, not a promise of availability later
+  or from another network.
+
+Run the offline network/parser regressions (also required by the publish workflow):
+
+```bash
+uv run --no-project --with aiohttp --with aiohttp-socks --with pyyaml python -m unittest discover -s tests -v
+```
 
 ## Architecture
 

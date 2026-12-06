@@ -117,7 +117,9 @@ jobs:
           cp data/state.json "$RUNNER_TEMP/state.json"
           git fetch origin main
           git reset --hard origin/main
-          cp "$RUNNER_TEMP/README.md" README.md
+          # Preserve documentation committed while the scraper was running;
+          # transplant only the generated stats block into the latest README.
+          python -c 'import pathlib,re,sys; p=pathlib.Path("README.md"); old=pathlib.Path(sys.argv[1]).read_text(); pattern=r"<!-- STATS:START -->.*?<!-- STATS:END -->"; block=re.search(pattern,old,re.S); assert block; p.write_text(re.sub(pattern,lambda _:block.group(),p.read_text(),flags=re.S))' "$RUNNER_TEMP/README.md"
           cp "$RUNNER_TEMP/state.json" data/state.json
 
           git add README.md data/state.json
