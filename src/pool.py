@@ -48,8 +48,9 @@ def pool_stats(proxies: list[Proxy], count: int) -> list[dict]:
         bucket = pools[proxy.pool]
         bucket["total"] += 1
         bucket[proxy.kind] = bucket.get(proxy.kind, 0) + 1
-        bucket[proxy.protocol] = bucket.get(proxy.protocol, 0) + 1
-        if proxy.https_capable and proxy.protocol != "https":
+        if proxy.protocol != "https":
+            bucket[proxy.protocol] = bucket.get(proxy.protocol, 0) + 1
+        if proxy.https_capable:
             bucket["https"] += 1
         bucket["countries"][proxy.country_code] = bucket["countries"].get(proxy.country_code, 0) + 1
         if len(bucket["sample"]) < 5:

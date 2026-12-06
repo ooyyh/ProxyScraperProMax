@@ -66,7 +66,7 @@ def _txt_lines(proxies: list[Proxy], with_protocol: bool = False) -> str:
 
 def _is_proto(proxy: Proxy, proto: str) -> bool:
     if proto == "https":
-        return proxy.protocol == "https" or proxy.https_capable
+        return proxy.https_capable
     return proxy.protocol == proto
 
 
@@ -316,6 +316,15 @@ def export(
         subset = [p for p in proxies if _is_proto(p, proto)]
         _write_text(api / f"{proto}.txt", _txt_lines(subset, with_protocol=False))
 
+    https_verified = [p for p in proxies if _is_proto(p, "https")]
+    _write_json(api / "https.json", {
+        "generated_at": generated_at,
+        "count": len(https_verified),
+        "verification": "HTTP CONNECT tunnel, target TLS certificate validation and valid HTTPS IP echo",
+        "proxies": [p.to_dict() for p in https_verified],
+    })
+    _write_text(api / "https_uri.txt", _txt_lines(https_verified, with_protocol=True))
+
     # Type × protocol ------------------------------------------------------
     for kind in KINDS:
         subset = [p for p in proxies if p.kind == kind]
@@ -421,13 +430,15 @@ def export(
             "speed_ms": "number",
             "speed_tier": "fast | medium | slow | unknown",
             "last_checked": "ISO-8601 UTC",
-            "https_capable": "boolean (HTTP CONNECT over TLS succeeded)",
+            "https_capable": "boolean (HTTPS IP echo through HTTP CONNECT succeeded with target TLS certificate validation)",
             "pool": "integer",
             "sources": "array of source names",
         },
         "paths": {
             "all": "api/v1/all.txt",
             "protocol": "api/v1/{proto}.txt",
+            "https_verified_json": "api/v1/https.json",
+            "https_verified_uri": "api/v1/https_uri.txt",
             "type": "api/v1/type/{kind}.txt",
             "type_protocol": "api/v1/type/{kind}/{proto}.txt",
             "anonymity": "api/v1/anonymity/{level}.txt",

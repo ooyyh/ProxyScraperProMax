@@ -348,6 +348,10 @@
   };
 
   Object.assign(DICT.en, {
+    'work.httpsVerified': 'HTTPS verified',
+    'work.httpsHelp': 'Passed an HTTPS request through an HTTP CONNECT tunnel with target certificate validation. Availability depends on the destination and time.',
+    'work.httpsUsage': 'Use http://IP:port as the proxy address for an https:// destination. SOCKS proxies are listed separately.',
+    'work.httpsTxt': 'Full list · IP:port', 'work.httpsUri': 'Full list · http://',
     'nav.explorer': 'Proxy explorer', 'nav.api': 'API reference', 'nav.dashboard': 'Overview',
     'stats.total': 'Available proxies', 'footer.tagline': 'An open connection.',
     'work.skip': 'Skip to content', 'work.workspace': 'Workspace', 'work.publicPool': 'Public proxy pool',
@@ -391,6 +395,10 @@
     'api.heroTitle1': 'A simple API.', 'api.heroTitle2': 'Ready to connect.'
   });
   Object.assign(DICT.zh, {
+    'work.httpsVerified': 'HTTPS 已验证',
+    'work.httpsHelp': '已通过 HTTP CONNECT 隧道完成 HTTPS 请求，并通过目标站证书校验。实际可用性仍取决于目标网站和使用时间。',
+    'work.httpsUsage': '代理地址填写 http://IP:端口，目标网址使用 https://…；SOCKS 代理单独列出。',
+    'work.httpsTxt': '完整列表 · IP:端口', 'work.httpsUri': '完整列表 · http://',
     'nav.explorer': '代理列表', 'nav.api': 'API 文档', 'nav.dashboard': '概览', 'nav.pool': '我的代理池',
     'stats.total': '可用代理', 'footer.tagline': '让连接更简单。',
     'work.skip': '跳到主要内容', 'work.workspace': '工作空间', 'work.publicPool': '公共代理池',

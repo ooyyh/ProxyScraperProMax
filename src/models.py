@@ -119,9 +119,6 @@ class Proxy:
         else:
             self.speed_tier = "unknown"
 
-        if self.protocol == "https":
-            self.https_capable = True
-
     def to_dict(self) -> dict:
         return {
             "ip": self.ip,

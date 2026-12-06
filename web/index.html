@@ -43,6 +43,10 @@
   <section class="panel explorer-panel" id="builder" aria-labelledby="explorer-title" aria-busy="true">
     <div class="panel-head"><div class="section-title"><h2 id="explorer-title" data-i18n="work.listTitle">Proxy explorer</h2><span class="count-badge" id="builder-count">—</span></div><button class="btn small" id="share-filters"><span data-icon="link"></span><span data-i18n="work.share">Share filters</span></button></div>
     <div class="protocol-tabs" id="protocol-tabs" role="group" data-i18n-attr="aria-label:builder.protocol"></div>
+    <div class="https-help" id="https-help" hidden>
+      <div><strong data-i18n="work.httpsVerified">HTTPS verified</strong><p data-i18n="work.httpsHelp">Passed an HTTPS request through an HTTP CONNECT tunnel with target certificate validation. Availability depends on the destination and time.</p><p data-i18n="work.httpsUsage">Use http://IP:port as the proxy address for an https:// destination. SOCKS proxies are listed separately.</p></div>
+      <div class="https-downloads"><a class="btn small" href="api/v1/https.txt" data-i18n="work.httpsTxt">Full list · IP:port</a><a class="btn small" href="api/v1/https_uri.txt" data-i18n="work.httpsUri">Full list · http://</a><a class="btn small" href="api/v1/https.json">JSON</a></div>
+    </div>
     <fieldset id="filter-controls" disabled>
       <legend class="sr-only" data-i18n="work.filters">Filter proxies</legend>
       <div class="filter-row">

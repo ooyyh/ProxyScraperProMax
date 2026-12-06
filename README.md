@@ -94,6 +94,13 @@ IP-routed pools.
   HTTPS is attempted even when plain HTTP fails, with certificate validation
   enabled. Missing SOCKS support fails the run instead of publishing unchecked
   proxies. Cached liveness and HTTPS claims are cleared before checking.
+- Use the **HTTPS verified** tab (`?protocol=https`) for HTTP proxies that
+  completed an HTTPS IP echo through CONNECT with target certificate validation.
+  Source protocol labels alone never qualify. Dedicated exports are
+  `api/v1/https.txt` (IP:port), `api/v1/https_uri.txt` (http://IP:port) and
+  `api/v1/https.json` (objects with check times). Configure these as HTTP proxies
+  for HTTPS destinations. This does not promise access to every destination;
+  SOCKS proxies remain in their separate lists.
 - TCP and validation concurrency are bounded; each run retries at most 1,500
   promising TCP failures and 1,500 transient validation failures with lower
   concurrency. Judges rotate across independent echo services. Anonymity is

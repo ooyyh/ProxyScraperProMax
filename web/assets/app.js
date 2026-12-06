@@ -14,7 +14,8 @@
     catch { return fallback || code; }
   };
   const speedLabel = key => t('work.speed.' + key);
-  const valueLabel = (key, value) => key === 'country' ? countryName(value) : key === 'protocol' ? value.toUpperCase() : key === 'kind' ? t('type.' + value) : key === 'speed' ? speedLabel(value) : t('work.anon.' + value);
+  const protocolLabel = value => value === 'https' ? t('work.httpsVerified') : value.toUpperCase();
+  const valueLabel = (key, value) => key === 'country' ? countryName(value) : key === 'protocol' ? protocolLabel(value) : key === 'kind' ? t('type.' + value) : key === 'speed' ? speedLabel(value) : t('work.anon.' + value);
   const notify = (key, vars) => PSPM.toast(t(key, vars));
 
   function readURL() {
@@ -32,7 +33,7 @@
   }
   function matches(p, ignore) {
     const f = state.filters;
-    if (ignore !== 'protocol' && f.protocol && !(f.protocol === 'https' ? p.https_capable || p.protocol === 'https' : p.protocol === f.protocol)) return false;
+    if (ignore !== 'protocol' && f.protocol && !(f.protocol === 'https' ? p.https_capable === true : p.protocol === f.protocol)) return false;
     if (ignore !== 'country' && f.country && (p.country_code || 'ZZ') !== f.country) return false;
     if (ignore !== 'kind' && f.kind && (p.kind || 'unknown') !== f.kind) return false;
     if (ignore !== 'speed' && f.speed && (p.speed_tier || 'unknown') !== f.speed) return false;
@@ -86,10 +87,11 @@
   function renderFilters() {
     const candidates = state.all.filter(p => matches(p, 'protocol'));
     $('protocol-tabs').innerHTML = ['', 'http', 'https', 'socks4', 'socks5'].map(proto => {
-      const count = proto ? candidates.filter(p => proto === 'https' ? p.https_capable || p.protocol === 'https' : p.protocol === proto).length : candidates.length;
+      const count = proto ? candidates.filter(p => proto === 'https' ? p.https_capable === true : p.protocol === proto).length : candidates.length;
       const active = state.filters.protocol === proto;
-      return '<button class="protocol-tab' + (active ? ' active' : '') + '" data-protocol="' + proto + '" aria-pressed="' + active + '"' + (state.status !== 'ready' ? ' disabled' : '') + '>' + (proto ? proto.toUpperCase() : esc(t('work.allProtocols'))) + '<span>' + fmt(count) + '</span></button>';
+      return '<button class="protocol-tab' + (active ? ' active' : '') + '" data-protocol="' + proto + '" aria-pressed="' + active + '"' + (state.status !== 'ready' ? ' disabled' : '') + '>' + esc(proto ? protocolLabel(proto) : t('work.allProtocols')) + '<span>' + fmt(count) + '</span></button>';
     }).join('');
+    $('https-help').hidden = state.filters.protocol !== 'https';
     selectOptions('country', state.countries.map(c => c.code), 'country.all');
     selectOptions('kind', ['residential', 'datacenter', 'mobile', 'unknown'], 'type.all');
     selectOptions('speed', ['fast', 'medium', 'slow', 'unknown'], 'speed.all');

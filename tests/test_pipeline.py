@@ -10,7 +10,7 @@ import aiohttp
 from aiohttp import web
 
 from src.config import Config, load_config
-from src.exporter import _source_stats
+from src.exporter import _source_stats, export
 from src.main import cap_candidates, dedupe, load_previous, save_last_alive, trim_alive
 from src.models import Proxy
 from src.network import read_bounded
@@ -132,6 +132,35 @@ class SnapshotTests(unittest.TestCase):
                     cache['proxies'][0]['speed_ms'] = 0
                 with self.assertRaises(ValueError):
                     restore_verified_snapshot(cache, meta)
+
+
+class HttpsExportTests(unittest.TestCase):
+    def test_https_exports_require_verified_capability_and_preserve_http_scheme(self):
+        with tempfile.TemporaryDirectory() as directory:
+            cfg = Config(root=Path(directory), pool_count=1)
+            verified = Proxy('1.1.1.1', 8080, 'http', https_capable=True, last_checked='2026-12-06T06:00:00Z')
+            label_only = Proxy('8.8.8.8', 443, 'https')
+            plain = Proxy('8.8.4.4', 80, 'http')
+            label_only.finalize()
+            self.assertFalse(label_only.https_capable)
+            export([verified, label_only, plain], [], cfg, {}, '')
+            api = cfg.docs_path / 'api' / 'v1'
+            payload = json.loads((api / 'https.json').read_text(encoding='utf-8'))
+            self.assertEqual(payload['count'], 1)
+            self.assertEqual(payload['proxies'], [verified.to_dict()])
+            self.assertEqual((api / 'https.txt').read_text(), '1.1.1.1:8080\n')
+            self.assertEqual((api / 'https_uri.txt').read_text(), 'http://1.1.1.1:8080\n')
+            meta = json.loads((api / 'meta.json').read_text(encoding='utf-8'))
+            self.assertEqual(meta['by_protocol']['https'], 1)
+            self.assertEqual(meta['pools'][0]['https'], 1)
+
+    def test_empty_https_export_is_valid(self):
+        with tempfile.TemporaryDirectory() as directory:
+            cfg = Config(root=Path(directory), pool_count=1)
+            export([Proxy('1.1.1.1', 80, 'http')], [], cfg, {}, '')
+            api = cfg.docs_path / 'api' / 'v1'
+            self.assertEqual(json.loads((api / 'https.json').read_text())['proxies'], [])
+            self.assertEqual((api / 'https_uri.txt').read_text(), '')
 
 
 class EchoTests(unittest.TestCase):

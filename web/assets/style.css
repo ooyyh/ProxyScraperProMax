@@ -102,6 +102,10 @@ a.stat:hover, button.stat:hover { border-color: var(--accent); box-shadow: 0 4px
 .explorer-panel { padding: 0; overflow: hidden; }
 .explorer-panel > .panel-head { padding: 20px 22px 16px; margin: 0; }
 .protocol-tabs { display: flex; gap: 23px; padding: 0 22px; border-bottom: 1px solid var(--line); overflow-x: auto; }
+.https-help { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 24px; padding: 16px 22px; background: var(--surface-2); border-bottom: 1px solid var(--line); font-size: 12px; }
+.https-help > div:first-child { flex: 1 1 300px; min-width: 0; }
+.https-help p { margin: 6px 0 0; color: var(--muted); line-height: 1.7; }
+.https-downloads { display: flex; flex-wrap: wrap; gap: 8px; }
 .protocol-tab { display: flex; align-items: center; gap: 7px; background: none; color: var(--muted); padding: 10px 1px 13px; border: 0; border-bottom: 2px solid transparent; white-space: nowrap; font-size: 11px; }
 .protocol-tab.active { color: var(--accent); border-bottom-color: var(--accent); font-weight: 650; }
 .protocol-tab span { background: var(--surface-2); padding: 0 5px; border-radius: 4px; color: var(--muted); font-size: 10px; }
