@@ -180,7 +180,8 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--config", default="config.yaml", help="Path to config.yaml")
     parser.add_argument("--limit-sources", type=int, default=None, help="Debug: cap number of sources")
     parser.add_argument("--max-candidates", type=int, default=None)
-    parser.add_argument("--max-alive", type=int, default=None)
+    parser.add_argument("--max-alive", type=int, default=None, help="Public export limit (0 = unlimited)")
+    parser.add_argument("--republish-cached", action="store_true", help="Republish all nodes from the last verified snapshot, preserving check times")
     parser.add_argument("--max-geo", type=int, default=None)
     parser.add_argument("--provider-sample", type=int, default=None)
     parser.add_argument("--skip-validate", action="store_true", help="Debug: skip liveness checks")
@@ -208,6 +209,10 @@ def apply_overrides(cfg: Config, args: argparse.Namespace) -> None:
 
 
 async def run(cfg: Config, args: argparse.Namespace) -> int:
+    if args.republish_cached:
+        from .snapshot import republish_cached
+        await republish_cached(cfg)
+        return 0
     started = time.monotonic()
     generated_at = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
 

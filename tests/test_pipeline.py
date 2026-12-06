@@ -16,6 +16,7 @@ from src.models import Proxy
 from src.network import read_bounded
 from src.scraper import Scraper, SourceResult, normalize_protocol, parse_json
 from src.sources import Source, PUBLIC_SOURCES, build_public_sources
+from src.snapshot import restore_verified_snapshot
 from src.validator import Validator, detect_anonymity, extract_exit_ip
 
 
@@ -92,8 +93,45 @@ class CandidateTests(unittest.TestCase):
     def test_runtime_settings_match_config(self):
         cfg = load_config(Path(__file__).resolve().parents[1] / 'config.yaml')
         self.assertEqual(cfg.max_candidates, 60000)
+        self.assertEqual(cfg.max_alive, 0)
+        self.assertEqual(Config().max_alive, 0)
         self.assertEqual(cfg.fetch_max_bytes, 8000000)
         self.assertEqual(cfg.judge_attempts, 2)
+
+    def test_unlimited_export_retains_more_than_5000_nodes(self):
+        rows = [Proxy('1.1.1.1', port, 'http') for port in range(1, 6002)]
+        self.assertEqual(len(trim_alive(rows, Config().max_alive)), 6001)
+
+
+class SnapshotTests(unittest.TestCase):
+    def snapshot(self):
+        checked = '2026-12-06T01:01:00Z'
+        proxy = Proxy('1.1.1.1', 80, 'http', speed_ms=25, last_checked=checked)
+        cache = {'generated_at': '2026-12-06T01:00:00Z', 'count': 1, 'proxies': [proxy.to_dict()]}
+        meta = {'generated_at': cache['generated_at'], 'validation': {'alive': 1, 'retained_for_next_run': 1}}
+        return cache, meta
+
+    def test_republish_preserves_original_check_time(self):
+        cache, meta = self.snapshot()
+        rows = restore_verified_snapshot(cache, meta)
+        self.assertEqual(rows[0].to_dict(), cache['proxies'][0])
+
+    def test_republish_rejects_mismatched_or_unverified_snapshots(self):
+        for failure in ('generation', 'count', 'skipped', 'timestamp', 'latency'):
+            with self.subTest(failure=failure):
+                cache, meta = self.snapshot()
+                if failure == 'generation':
+                    meta['generated_at'] = '2026-12-06T02:00:00Z'
+                elif failure == 'count':
+                    meta['validation']['retained_for_next_run'] = 2
+                elif failure == 'skipped':
+                    meta['validation']['skipped'] = True
+                elif failure == 'timestamp':
+                    cache['proxies'][0]['last_checked'] = ''
+                elif failure == 'latency':
+                    cache['proxies'][0]['speed_ms'] = 0
+                with self.assertRaises(ValueError):
+                    restore_verified_snapshot(cache, meta)
 
 
 class EchoTests(unittest.TestCase):

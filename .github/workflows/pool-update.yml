@@ -13,10 +13,15 @@ on:
         default: "60000"
         type: string
       max_alive:
-        description: "Max alive proxies to keep"
+        description: "Max alive proxies to export (0 = unlimited)"
         required: false
-        default: "5000"
+        default: "0"
         type: string
+      republish_cached:
+        description: "Republish the complete last verified snapshot without changing check times"
+        required: false
+        default: false
+        type: boolean
       max_geo:
         description: "Max new geo lookups per run"
         required: false
@@ -97,10 +102,11 @@ jobs:
         run: |
           python -m src.main --config config.yaml \
             --max-candidates "${{ github.event.inputs.max_candidates || '60000' }}" \
-            --max-alive "${{ github.event.inputs.max_alive || '5000' }}" \
+            --max-alive "${{ github.event.inputs.max_alive || '0' }}" \
             --max-geo "${{ github.event.inputs.max_geo || '6000' }}" \
             --provider-sample "${{ github.event.inputs.provider_sample || '150' }}" \
-            ${{ (github.event.inputs.skip_geo || 'false') == 'true' && '--skip-geo' || '' }}
+            ${{ (github.event.inputs.skip_geo || 'false') == 'true' && '--skip-geo' || '' }} \
+            ${{ (github.event.inputs.republish_cached || 'false') == 'true' && '--republish-cached' || '' }}
         env:
           GITHUB_ACTIONS: "1"
 

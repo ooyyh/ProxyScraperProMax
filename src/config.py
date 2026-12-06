@@ -32,7 +32,7 @@ class Config:
 
     # Limits
     max_candidates: int = 60000
-    max_alive: int = 5000
+    max_alive: int = 0  # Unlimited public export; retain every verified node.
     max_per_source: int = 20000
     fetch_max_bytes: int = 8_000_000
     validate_retry_limit: int = 1500

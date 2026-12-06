@@ -14,7 +14,7 @@ socks_concurrency: 96
 
 # Candidate limits
 max_candidates: 60000      # verified history first, then balanced exploration
-max_alive: 5000            # keep at most this many alive proxies
+max_alive: 0               # export all verified alive proxies (0 = unlimited)
 max_per_source: 20000      # cap parsed proxies from a single source
 fetch_max_bytes: 8000000   # read every response chunk, bounded at 8 MB
 precheck_retry_limit: 1500 # retry promising endpoints at lower concurrency

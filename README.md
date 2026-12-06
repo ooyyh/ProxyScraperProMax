@@ -80,12 +80,15 @@ IP-routed pools.
   then distributes remaining capacity across HTTP and SOCKS. Multiple formats
   from the same publisher count as one endorsement. HTTP and HTTPS-list entries
   for one address share a candidate and receive a fresh CONNECT check.
-- Every successful run saves **all** verified nodes for the following run,
-  independently of the public export cap. Previously verified nodes cannot be
+- Every successful run publishes and saves **all** verified nodes by default
+  (`max_alive: 0` means unlimited). Previously verified nodes cannot be
   evicted by the candidate cap: if history exceeds the budget, all history is
   rechecked and new discovery waits. Each next snapshot contains surviving old
   nodes plus newly verified nodes. `previous_candidates`, `previous_alive`,
   `new_alive` and `retained_for_next_run` make this rolling retention visible.
+- For an export-only change, `--republish-cached` republishes the complete last
+  verified snapshot after matching it against the published metadata. It keeps
+  the original generation and per-node check times; it does not revalidate.
 - A proxy must return a valid public exit IP from an echo endpoint. TCP-only
   reachability, login pages and arbitrary HTTP 200 responses do not qualify.
   HTTPS is attempted even when plain HTTP fails, with certificate validation
@@ -401,7 +404,7 @@ validate_concurrency: 600
 socks_concurrency: 180
 
 max_candidates: 20000
-max_alive: 5000
+max_alive: 0  # unlimited
 max_per_source: 5000
 
 geo:
