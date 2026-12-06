@@ -4,11 +4,13 @@ from __future__ import annotations
 
 import argparse
 import asyncio
+import hashlib
 import json
 import os
 import time
 from datetime import datetime, timezone
 from pathlib import Path
+from collections import defaultdict, deque
 
 from . import __version__
 from .config import Config, load_config
@@ -25,6 +27,10 @@ from .validator import Validator
 def dedupe(proxies: list[Proxy]) -> list[Proxy]:
     seen: dict[tuple[str, int, str], Proxy] = {}
     for proxy in proxies:
+        # Public "HTTPS" lists describe HTTP CONNECT proxies, not TLS-to-proxy
+        # endpoints. Merge them with HTTP and probe CONNECT afresh every run.
+        if proxy.protocol == "https":
+            proxy.protocol = "http"
         key = proxy.key
         if key in seen:
             existing = seen[key]
@@ -52,7 +58,7 @@ def load_previous(path: Path) -> list[Proxy]:
             proxy = Proxy.from_dict(item)
             proxy.is_alive = False
             proxy.source = "previous-run"
-            proxy.sources = ["previous-run"]
+            proxy.add_source("previous-run")
             out.append(proxy)
         return out
     except Exception:
@@ -114,9 +120,27 @@ def save_last_alive(path: Path, proxies: list[Proxy], generated_at: str) -> None
 def cap_candidates(proxies: list[Proxy], limit: int) -> list[Proxy]:
     if limit <= 0 or len(proxies) <= limit:
         return proxies
-    # Prefer proxies confirmed by more sources; deterministic tie-break by address.
-    proxies.sort(key=lambda p: (-len(p.sources), p.address))
-    return proxies[:limit]
+    def rank(p: Proxy):
+        # Mirrors/formats from one publisher are not independent endorsements.
+        families = {s.split()[0].lower() for s in p.sources if s != "previous-run"}
+        return (-len(families), hashlib.sha256(p.url.encode()).digest())
+
+    previous = sorted((p for p in proxies if "previous-run" in p.sources), key=rank)
+    selected = previous[:limit]
+    if len(selected) == limit:
+        return selected
+    groups: dict[str, deque] = defaultdict(deque)
+    for proxy in sorted((p for p in proxies if "previous-run" not in p.sources), key=rank):
+        groups[proxy.protocol].append(proxy)
+    # Reserve exploration capacity for each protocol instead of letting a
+    # giant mirrored list consume the complete budget. Redistribute spare slots.
+    order = ("http", "http", "http", "https", "socks4", "socks5")
+    order += tuple(sorted(set(groups) - set(order)))
+    while len(selected) < limit and any(groups.values()):
+        for protocol in order:
+            if groups[protocol] and len(selected) < limit:
+                selected.append(groups[protocol].popleft())
+    return selected
 
 
 def trim_alive(proxies: list[Proxy], limit: int) -> list[Proxy]:
@@ -215,6 +239,7 @@ async def run(cfg: Config, args: argparse.Namespace) -> int:
             proxies = dedupe(proxies + previous)
             print(f"[previous] merged {len(previous):,} cached alive proxies -> {len(proxies):,}", flush=True)
 
+    unique_candidates = len(proxies)
     proxies = cap_candidates(proxies, cfg.max_candidates)
     print(f"[candidates] {len(proxies):,} proxies queued for validation", flush=True)
 
@@ -232,6 +257,9 @@ async def run(cfg: Config, args: argparse.Namespace) -> int:
         alive = await validator.validate(proxies)
         validation_stats = dict(validator.stats)
         runner_ip = validator.runner_ip
+
+    validation_stats["unique_discovered"] = unique_candidates
+    validation_stats["not_checked_budget"] = max(0, unique_candidates - len(proxies))
 
     geo = GeoEnricher(cfg, cfg.data_path / "geo_cache.json")
     await geo.enrich(alive)

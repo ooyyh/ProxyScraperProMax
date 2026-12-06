@@ -12,7 +12,8 @@ import yaml
 DEFAULT_JUDGE_URLS = [
     "http://checkip.amazonaws.com",
     "http://httpbin.org/ip",
-    "http://ip-api.com/json",
+    "http://api.ipify.org?format=json",
+    "http://icanhazip.com",
 ]
 
 
@@ -20,26 +21,32 @@ DEFAULT_JUDGE_URLS = [
 class Config:
     # Network
     fetch_timeout: int = 15
-    validate_timeout: int = 8
-    precheck_timeout: int = 3
+    validate_timeout: int = 10
+    precheck_timeout: int = 4
 
     # Concurrency
     fetch_concurrency: int = 100
-    precheck_concurrency: int = 1000
-    validate_concurrency: int = 600
-    socks_concurrency: int = 180
+    precheck_concurrency: int = 400
+    validate_concurrency: int = 240
+    socks_concurrency: int = 96
 
     # Limits
-    max_candidates: int = 30000
+    max_candidates: int = 60000
     max_alive: int = 5000
-    max_per_source: int = 5000
+    max_per_source: int = 20000
+    fetch_max_bytes: int = 8_000_000
+    validate_retry_limit: int = 1500
+    precheck_retry_limit: int = 1500
+    judge_attempts: int = 2
 
     # Validation
     precheck: bool = True
     judge_urls: list[str] = field(default_factory=lambda: list(DEFAULT_JUDGE_URLS))
     anonymity: bool = True
     check_https: bool = True
-    https_judge_urls: list[str] = field(default_factory=lambda: ["https://icanhazip.com"])
+    https_judge_urls: list[str] = field(default_factory=lambda: [
+        "https://api.ipify.org?format=json", "https://icanhazip.com", "https://checkip.amazonaws.com",
+    ])
 
     # Geo
     geo_enabled: bool = True
@@ -102,6 +109,7 @@ class Config:
             "fetch_timeout", "validate_timeout", "precheck_timeout",
             "fetch_concurrency", "precheck_concurrency", "validate_concurrency", "socks_concurrency",
             "max_candidates", "max_alive", "max_per_source",
+            "fetch_max_bytes", "validate_retry_limit", "precheck_retry_limit", "judge_attempts",
             "precheck", "anonymity", "check_https", "include_previous",
         ]
         for key in simple_keys:

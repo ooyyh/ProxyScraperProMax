@@ -2,7 +2,7 @@ name: Update Proxy Pool & Deploy Pages
 
 on:
   schedule:
-    # Hourly at :17. The file was renamed from update.yml so GitHub registers
+    # Hourly at :30. The file was renamed from update.yml so GitHub registers
     # a fresh workflow ID — the original schedule never fired a single run.
     - cron: "30 * * * *"
   workflow_dispatch:
@@ -10,7 +10,7 @@ on:
       max_candidates:
         description: "Max candidate proxies to validate"
         required: false
-        default: "20000"
+        default: "60000"
         type: string
       max_alive:
         description: "Max alive proxies to keep"
@@ -46,6 +46,11 @@ permissions:
   contents: write
   pages: write
   id-token: write
+
+# Keep scheduled runs and manual releases from publishing out of order.
+concurrency:
+  group: proxy-pool-pages
+  cancel-in-progress: false
 
 env:
   PYTHON_VERSION: "3.11"
@@ -85,10 +90,13 @@ jobs:
           restore-keys: |
             pspm-state-
 
+      - name: Verify scraper and validation regressions
+        run: python -m unittest discover -s tests -v
+
       - name: Run ProxyScraper ProMax
         run: |
           python -m src.main --config config.yaml \
-            --max-candidates "${{ github.event.inputs.max_candidates || '20000' }}" \
+            --max-candidates "${{ github.event.inputs.max_candidates || '60000' }}" \
             --max-alive "${{ github.event.inputs.max_alive || '5000' }}" \
             --max-geo "${{ github.event.inputs.max_geo || '6000' }}" \
             --provider-sample "${{ github.event.inputs.provider_sample || '150' }}" \

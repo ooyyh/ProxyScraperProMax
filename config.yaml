@@ -3,28 +3,35 @@
 
 # Network
 fetch_timeout: 15          # seconds per source request
-validate_timeout: 6        # seconds per proxy validation
-precheck_timeout: 3        # seconds for the TCP reachability pre-check
+validate_timeout: 10       # per judge request; retry pass allows 15 seconds
+precheck_timeout: 4        # seconds for the TCP reachability pre-check
 
 # Concurrency
 fetch_concurrency: 100
-precheck_concurrency: 1000
-validate_concurrency: 600
-socks_concurrency: 180
+precheck_concurrency: 400
+validate_concurrency: 240
+socks_concurrency: 96
 
 # Candidate limits
-max_candidates: 20000      # unique proxies handed to the validator
+max_candidates: 60000      # verified history first, then balanced exploration
 max_alive: 5000            # keep at most this many alive proxies
-max_per_source: 5000       # cap parsed proxies from a single source
+max_per_source: 20000      # cap parsed proxies from a single source
+fetch_max_bytes: 8000000   # read every response chunk, bounded at 8 MB
+precheck_retry_limit: 1500 # retry promising endpoints at lower concurrency
+validate_retry_limit: 1500 # retry transient failures at lower concurrency
+judge_attempts: 2          # rotating HTTP and HTTPS judges per pass
 
 # Validation
 precheck: true
 judge_urls:
   - "http://checkip.amazonaws.com"
   - "http://httpbin.org/ip"
-  - "http://ip-api.com/json"
+  - "http://api.ipify.org?format=json"
+  - "http://icanhazip.com"
 https_judge_urls:
+  - "https://api.ipify.org?format=json"
   - "https://icanhazip.com"
+  - "https://checkip.amazonaws.com"
 anonymity: true
 check_https: true
 

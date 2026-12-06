@@ -16,6 +16,7 @@ from aiohttp import ClientTimeout, TCPConnector
 
 from .config import Config
 from .models import Proxy
+from .network import read_bounded
 from .sources import Source
 
 
@@ -47,6 +48,7 @@ class SourceResult:
     parsed: int = 0
     error: str = ""
     ok: bool = False
+    truncated: bool = False
 
 
 def is_public_ip(value: str) -> bool:
@@ -68,15 +70,7 @@ def normalize_protocol(value: Any, default: str = "http") -> list[str]:
         return list(dict.fromkeys(out)) or [default]
 
     text = str(value).lower()
-    if "socks5" in text:
-        return ["socks5"]
-    if "socks4" in text:
-        return ["socks4"]
-    if "https" in text:
-        return ["https"]
-    if "http" in text:
-        return ["http"]
-    return [default]
+    return list(dict.fromkeys(re.findall(r"socks[45]|https?", text))) or [default]
 
 
 def _first(obj: dict, keys: Iterable[str]) -> Any:
@@ -301,7 +295,10 @@ def _walk_json(obj: Any, source: Source, max_count: int, out: list[Proxy], seen:
                     if len(out) >= max_count:
                         return
 
-        for value in obj.values():
+        # Don't parse a recognized record's metadata or proxy string a second
+        # time: a SOCKS record with a bare address used to become phantom HTTP.
+        values = (value for value in obj.values() if isinstance(value, (dict, list))) if ip and port else obj.values()
+        for value in values:
             _walk_json(value, source, max_count, out, seen)
             if len(out) >= max_count:
                 return
@@ -444,7 +441,7 @@ class Scraper:
     def __init__(self, cfg: Config, sources: list[Source]):
         self.cfg = cfg
         self.sources = sources
-        self.max_bytes = 2_000_000
+        self.max_bytes = cfg.fetch_max_bytes
         self.results: list[SourceResult] = []
         self.proxies: list[Proxy] = []
 
@@ -453,6 +450,7 @@ class Scraper:
     ) -> tuple[SourceResult, list[Proxy]]:
         async with sem:
             last_error = ""
+            status = 0
             for attempt in range(2):
                 try:
                     headers = {
@@ -468,11 +466,13 @@ class Scraper:
                         allow_redirects=True,
                         ssl=False,
                     ) as resp:
-                        raw = await resp.content.read(self.max_bytes)
+                        raw, truncated = await read_bounded(resp.content, self.max_bytes)
                         status = resp.status
                         content_type = resp.headers.get("Content-Type", "")
                         if status < 200 or status >= 300:
                             last_error = f"HTTP {status}"
+                            if status in (400, 401, 403, 404, 410, 429):
+                                break
                             continue
 
                         charset = resp.charset or "utf-8"
@@ -497,12 +497,13 @@ class Scraper:
                             bytes_read=len(raw),
                             parsed=len(parsed),
                             ok=True,
+                            truncated=truncated,
                         ), parsed
                 except Exception as exc:  # noqa: BLE001
-                    last_error = str(exc)[:160]
+                    last_error = f"{type(exc).__name__}: {exc}"[:160]
                     if attempt == 0:
                         await asyncio.sleep(0.6)
-            return SourceResult(source=source, error=last_error or "failed", ok=False), []
+            return SourceResult(source=source, status=status, error=last_error or "failed", ok=False), []
 
     async def run(self) -> tuple[list[Proxy], list[SourceResult]]:
         if not self.sources:

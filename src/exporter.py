@@ -121,7 +121,11 @@ def _country_records(proxies: list[Proxy]) -> list[dict]:
     return records
 
 
-def _source_stats(results: list[SourceResult]) -> list[dict]:
+def _source_stats(results: list[SourceResult], proxies: list[Proxy] | None = None) -> list[dict]:
+    contributions: dict[str, int] = defaultdict(int)
+    for proxy in proxies or []:
+        for source in set(proxy.sources):
+            contributions[source] += 1
     stats = []
     for result in results:
         stats.append({
@@ -131,6 +135,8 @@ def _source_stats(results: list[SourceResult]) -> list[dict]:
             "status": result.status,
             "bytes": result.bytes_read,
             "parsed": result.parsed,
+            "alive": contributions[result.source.name],
+            "truncated": result.truncated,
             "ok": result.ok,
             "error": result.error[:200],
         })
@@ -205,6 +211,8 @@ def _build_meta(
             "ok": sum(1 for s in source_stats if s["ok"]),
             "failed": sum(1 for s in source_stats if not s["ok"]),
             "parsed": sum(s["parsed"] for s in source_stats),
+            "usable": sum(1 for s in source_stats if s["parsed"] > 0),
+            "productive": sum(1 for s in source_stats if s["alive"] > 0),
             "origins": _origin_breakdown(source_stats),
             "top": top_sources,
         },
@@ -288,7 +296,7 @@ def export(
     proxies = _sort_proxies(proxies)
     countries = _country_records(proxies)
     pools = pool_stats(proxies, cfg.pool_count)
-    source_stats = _source_stats(source_results)
+    source_stats = _source_stats(source_results, proxies)
     meta = _build_meta(proxies, countries, pools, source_stats, cfg, generated_at, runner_ip, validation_stats)
     catalog = _build_catalog(proxies, countries, cfg, generated_at)
 
@@ -450,6 +458,8 @@ def export(
             "ok": meta["sources"]["ok"],
             "failed": meta["sources"]["failed"],
             "parsed": meta["sources"]["parsed"],
+            "usable": meta["sources"]["usable"],
+            "productive": meta["sources"]["productive"],
         },
         "validation": validation_stats,
         "runner_ip": runner_ip,

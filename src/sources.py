@@ -193,7 +193,29 @@ def _normalize_host(value: str) -> str:
 # ---------------------------------------------------------------------------
 
 def build_public_sources() -> list[Source]:
-    return list(PUBLIC_SOURCES)
+    sources = list(PUBLIC_SOURCES)
+    # Direct publisher lists checked for HTTP 200 + parseable records on
+    # 2026-12-06. Keep protocol shards separate so large SOCKS lists don't hide
+    # HTTP results behind the per-source cap. Avoid renamed repository aliases.
+    publishers = [
+        ("ProxyScrape mirror", "ProxyScrape/free-proxy-list", "main", "proxies/protocols/{proto}/data.txt", ("http", "https", "socks4", "socks5")),
+        ("ErcinDedeoglu", "ErcinDedeoglu/proxies", "main", "proxies/{proto}.txt", ("http", "https", "socks4", "socks5")),
+        ("ObcbO", "ObcbO/getproxy", "master", "file/{proto}.txt", ("http", "https", "socks4", "socks5")),
+        ("SevenworksDev", "SevenworksDev/proxy-list", "main", "proxies/{proto}.txt", ("http", "socks4", "socks5")),
+        ("hideip.me", "zloi-user/hideip.me", "main", "{proto}.txt", ("https",)),
+        ("vakhov", "vakhov/fresh-proxy-list", "master", "{proto}.txt", ("https",)),
+        ("iplocate", "iplocate/free-proxy-list", "main", "protocols/{proto}.txt", ("https",)),
+        ("proxifly direct", "proxifly/free-proxy-list", "main", "proxies/protocols/{proto}/data.txt", ("http", "https", "socks4", "socks5")),
+        ("r00tee", "r00tee/Proxy-List", "main", "{proto}.txt", ("Socks4", "Socks5")),
+    ]
+    for name, repo, branch, pattern, protocols in publishers:
+        for proto in protocols:
+            sources.append(Source(
+                f"{name} {proto.upper()}",
+                f"https://raw.githubusercontent.com/{repo}/{branch}/{pattern.format(proto=proto)}",
+                proto.lower(), "text", "public", note=f"Publisher: https://github.com/{repo}",
+            ))
+    return _dedupe_sources(sources)
 
 
 def build_fofa_endpoint_sources(cfg: Config) -> list[Source]:
