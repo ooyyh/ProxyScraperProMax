@@ -18,10 +18,54 @@ from .exporter import export
 from .geo import GeoEnricher
 from .models import Proxy
 from .pool import assign_pools
+from .realtarget import probe_direct_candidates
 from .scraper import Scraper
 from .site import build_site
-from .sources import build_sources
+from .sources import build_sources, parse_static_proxies
 from .validator import Validator
+
+STREAKS_FILE = "streaks.json"
+
+
+def load_streaks(path: Path) -> dict:
+    if not path.exists():
+        return {}
+    try:
+        with path.open("r", encoding="utf-8", errors="replace") as fh:
+            data = json.load(fh)
+        return data if isinstance(data, dict) else {}
+    except Exception:
+        return {}
+
+
+def update_streaks(path: Path, checked: list[Proxy], alive: list[Proxy], max_fail: int) -> dict:
+    """Persist consecutive-failure counts across runs (proxy-pool eviction).
+
+    Verified proxies reset to zero; checked-but-dead proxies increment; entries
+    that reach ``max_fail`` consecutive failures are evicted from tracking.
+    """
+    data = load_streaks(path)
+    alive_keys = {f"{p.protocol}://{p.address}" for p in alive}
+    for proxy in alive:
+        data[f"{proxy.protocol}://{proxy.address}"] = {"fail": 0, "ok": proxy.ok_count}
+    for proxy in checked:
+        key = f"{proxy.protocol}://{proxy.address}"
+        if key in alive_keys or not proxy.last_checked:
+            continue
+        entry = data.get(key)
+        if not isinstance(entry, dict):
+            entry = {"fail": 0, "ok": 0}
+        entry["fail"] = int(entry.get("fail", 0) or 0) + 1
+        data[key] = entry
+    evicted = [k for k, v in data.items() if isinstance(v, dict) and int(v.get("fail", 0) or 0) >= max(1, max_fail)]
+    for key in evicted:
+        data.pop(key, None)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    tmp = path.with_suffix(path.suffix + ".tmp")
+    with tmp.open("w", encoding="utf-8") as fh:
+        json.dump(data, fh, ensure_ascii=False, separators=(",", ":"))
+    os.replace(tmp, path)
+    return {"tracked": len(data), "evicted": len(evicted), "evicted_sample": evicted[:20]}
 
 
 def dedupe(proxies: list[Proxy]) -> list[Proxy]:
@@ -122,16 +166,19 @@ def cap_candidates(proxies: list[Proxy], limit: int) -> list[Proxy]:
         return proxies
     def rank(p: Proxy):
         # Mirrors/formats from one publisher are not independent endorsements.
-        families = {s.split()[0].lower() for s in p.sources if s != "previous-run"}
+        families = {s.split()[0].lower() for s in p.sources if s not in ("previous-run", "static")}
         return (-len(families), hashlib.sha256(p.url.encode()).digest())
 
-    previous = sorted((p for p in proxies if "previous-run" in p.sources), key=rank)
+    def pinned(p: Proxy) -> bool:
+        return "previous-run" in p.sources or "static" in p.sources
+
+    previous = sorted((p for p in proxies if pinned(p)), key=rank)
     # The limit budgets discovery, never evicts a previously verified node.
     selected = list(previous)
     if len(selected) >= limit:
         return selected
     groups: dict[str, deque] = defaultdict(deque)
-    for proxy in sorted((p for p in proxies if "previous-run" not in p.sources), key=rank):
+    for proxy in sorted((p for p in proxies if not pinned(p)), key=rank):
         groups[proxy.protocol].append(proxy)
     # Reserve exploration capacity for each protocol instead of letting a
     # giant mirrored list consume the complete budget. Redistribute spare slots.
@@ -152,16 +199,22 @@ def trim_alive(proxies: list[Proxy], limit: int) -> list[Proxy]:
     def speed_key(p: Proxy) -> float:
         return p.speed_ms if p.speed_ms > 0 else float("inf")
 
-    quotas = {
-        "residential": int(limit * 0.45),
-        "datacenter": int(limit * 0.35),
-        "mobile": int(limit * 0.10),
-        "unknown": int(limit * 0.10),
-    }
     selected: list[Proxy] = []
     selected_ids: set[int] = set()
+    # User-configured static proxies are never trimmed.
+    for proxy in sorted((p for p in proxies if "static" in p.sources), key=speed_key):
+        if len(selected) < limit:
+            selected.append(proxy)
+            selected_ids.add(id(proxy))
+    budget = max(0, limit - len(selected))
+    quotas = {
+        "residential": int(budget * 0.45),
+        "datacenter": int(budget * 0.35),
+        "mobile": int(budget * 0.10),
+        "unknown": int(budget * 0.10),
+    }
     for kind, quota in quotas.items():
-        group = sorted((p for p in proxies if p.kind == kind), key=speed_key)
+        group = sorted((p for p in proxies if p.kind == kind and id(p) not in selected_ids), key=speed_key)
         for proxy in group[:quota]:
             selected.append(proxy)
             selected_ids.add(id(proxy))
@@ -188,6 +241,8 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--skip-geo", action="store_true", help="Skip geo enrichment")
     parser.add_argument("--no-precheck", action="store_true", help="Disable TCP pre-check")
     parser.add_argument("--no-previous", action="store_true", help="Do not merge previous run's alive list")
+    parser.add_argument("--skip-real-target", action="store_true", help="Disable the real-target (OpenAI) probe")
+    parser.add_argument("--skip-direct", action="store_true", help="Disable direct real-target ingest")
     return parser.parse_args()
 
 
@@ -206,6 +261,10 @@ def apply_overrides(cfg: Config, args: argparse.Namespace) -> None:
         cfg.precheck = False
     if args.no_previous:
         cfg.include_previous = False
+    if args.skip_real_target:
+        cfg.real_target_probe = False
+    if args.skip_direct:
+        cfg.direct_ingest = False
 
 
 async def run(cfg: Config, args: argparse.Namespace) -> int:
@@ -236,9 +295,15 @@ async def run(cfg: Config, args: argparse.Namespace) -> int:
         scraped.extend(fofa_samples)
         print(f"[fofa] injected {len(fofa_samples):,} sample proxies", flush=True)
 
+    static_proxies = parse_static_proxies(cfg)
+    if static_proxies:
+        scraped.extend(static_proxies)
+        print(f"[static] injected {len(static_proxies):,} fixed proxies", flush=True)
+
     proxies = dedupe(scraped)
     print(f"[dedupe] {len(proxies):,} unique proxy/protocol records", flush=True)
 
+    previous: list[Proxy] = []
     if cfg.include_previous:
         previous = load_previous(cfg.data_path / "last_alive.json")
         if previous:
@@ -246,6 +311,8 @@ async def run(cfg: Config, args: argparse.Namespace) -> int:
             print(f"[previous] merged {len(previous):,} cached alive proxies -> {len(proxies):,}", flush=True)
 
     unique_candidates = len(proxies)
+    pool_candidates = list(proxies)
+    previous_keys = {p.key for p in previous}
     proxies = cap_candidates(proxies, cfg.max_candidates)
     print(f"[candidates] {len(proxies):,} proxies queued for validation", flush=True)
 
@@ -263,6 +330,54 @@ async def run(cfg: Config, args: argparse.Namespace) -> int:
         alive = await validator.validate(proxies)
         validation_stats = dict(validator.stats)
         runner_ip = validator.runner_ip
+
+    # Direct ingest (proxy-pool): probe fresh candidates from high-yield
+    # sources straight against the real target and admit the survivors even
+    # when the echo judge produced a false negative (common for SOCKS).
+    direct_stats: dict = {}
+    if cfg.direct_ingest and not args.skip_validate and not args.skip_real_target:
+        direct_names = set(cfg.direct_sources)
+        direct_pool = [
+            p for p in pool_candidates
+            if (set(p.sources) & direct_names) and p.key not in previous_keys and not p.is_alive
+        ]
+        if direct_pool:
+            direct_ok, direct_stats = await probe_direct_candidates(direct_pool, cfg)
+            alive_by_key = {p.key: p for p in alive}
+            merged_new = 0
+            for proxy in direct_ok:
+                existing = alive_by_key.get(proxy.key)
+                if existing is not None:
+                    existing.real_ok = proxy.real_ok
+                    existing.real_status = proxy.real_status
+                    existing.real_checked = proxy.real_checked
+                    if existing.speed_ms <= 0 and proxy.speed_ms > 0:
+                        existing.speed_ms = proxy.speed_ms
+                    if proxy.https_capable:
+                        existing.https_capable = True
+                    if "direct-real-target" not in existing.sources:
+                        existing.sources.append("direct-real-target")
+                else:
+                    alive.append(proxy)
+                    alive_by_key[proxy.key] = proxy
+                    merged_new += 1
+            direct_stats["merged_new"] = merged_new
+            print(
+                f"[direct] tested={direct_stats.get('tested', 0):,} "
+                f"admitted={direct_stats.get('added', 0):,} merged_new={merged_new:,}",
+                flush=True,
+            )
+    validation_stats["direct_ingest"] = direct_stats
+    validation_stats["alive_with_direct"] = len(alive)
+
+    # Consecutive-failure bookkeeping (eviction after max_fail failed runs).
+    eviction = update_streaks(
+        cfg.data_path / STREAKS_FILE,
+        [p for p in proxies if p.last_checked],
+        alive,
+        cfg.max_fail,
+    )
+    validation_stats["eviction"] = eviction
 
     validation_stats["unique_discovered"] = unique_candidates
     validation_stats["not_checked_budget"] = max(0, unique_candidates - len(proxies))

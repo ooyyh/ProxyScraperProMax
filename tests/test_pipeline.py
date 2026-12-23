@@ -76,7 +76,10 @@ class CandidateTests(unittest.TestCase):
         sources = build_public_sources()
         urls = {s.url for s in sources}
         self.assertEqual(len(urls), len(sources))
-        self.assertEqual(len(urls - old), 24)
+        # The publisher block contributes 24 endpoints; 2 of them (proxifly
+        # raw HTTP/SOCKS5) are now curated directly in PUBLIC_SOURCES for the
+        # proxy-pool source port, so 22 are net-new.
+        self.assertEqual(len(urls - old), 22)
 
     def test_json_record_does_not_invent_http_duplicate(self):
         source = Source('json', 'https://example.com', 'auto', 'json')

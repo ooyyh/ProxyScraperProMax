@@ -56,12 +56,29 @@ def _txt_lines(proxies: list[Proxy], with_protocol: bool = False) -> str:
     seen: set[str] = set()
     lines: list[str] = []
     for proxy in proxies:
-        value = f"{proxy.protocol}://{proxy.address}" if with_protocol else proxy.address
+        value = proxy.url if with_protocol else proxy.endpoint
         if value in seen:
             continue
         seen.add(value)
         lines.append(value)
     return "\n".join(lines) + ("\n" if lines else "")
+
+
+def feed_proxies(proxies: list[Proxy], feed_limit: int) -> list[Proxy]:
+    """Client feed (proxy-pool semantics): real-target verified, HTTPS-capable,
+    plain HTTP/HTTPS/SOCKS5 only, capped at feed_limit (max 100), fastest first."""
+    limit = max(1, min(int(feed_limit or 100), 100))
+    allowed = ("http", "https", "socks5")
+    out = [
+        p for p in proxies
+        if p.real_ok is True
+        and p.protocol in allowed
+        # HTTP(S) proxies need verified CONNECT+TLS; SOCKS5 reaches the real
+        # target directly (its real_ok already proves end-to-end TLS).
+        and (p.https_capable or p.protocol == "socks5")
+    ]
+    out.sort(key=lambda p: (p.speed_ms if p.speed_ms > 0 else float("inf"), p.address))
+    return out[:limit]
 
 
 def _is_proto(proxy: Proxy, proto: str) -> bool:
@@ -128,14 +145,17 @@ def _source_stats(results: list[SourceResult], proxies: list[Proxy] | None = Non
             contributions[source] += 1
     stats = []
     for result in results:
+        alive = contributions[result.source.name]
         stats.append({
             "name": result.source.name,
             "url": result.source.url,
             "origin": result.source.origin,
+            "priority": getattr(result.source, "priority", 0),
             "status": result.status,
             "bytes": result.bytes_read,
             "parsed": result.parsed,
-            "alive": contributions[result.source.name],
+            "alive": alive,
+            "yield_rate": round(alive / result.parsed, 4) if result.parsed else 0.0,
             "truncated": result.truncated,
             "ok": result.ok,
             "error": result.error[:200],
@@ -174,8 +194,10 @@ def _build_meta(
     by_speed = {tier: sum(1 for p in proxies if p.speed_tier == tier) for tier in ("fast", "medium", "slow", "unknown")}
 
     top_sources = [s for s in source_stats if s["parsed"] > 0][:30]
+    real_verified = sum(1 for p in proxies if p.real_ok is True)
+    feed_count = len(feed_proxies(proxies, cfg.feed_limit))
     return {
-        "version": "2.0.0",
+        "version": "2.1.0",
         "generated_at": generated_at,
         "site_title": cfg.site_title,
         "repo_url": cfg.repo_url,
@@ -186,6 +208,13 @@ def _build_meta(
         "by_kind": by_kind,
         "by_anonymity": by_anonymity,
         "by_speed": by_speed,
+        "real_verified": real_verified,
+        "openai_ok": real_verified,
+        "feed_count": feed_count,
+        "real_target": {
+            "urls": list(cfg.real_target_urls),
+            "ok_statuses": list(cfg.real_target_ok_statuses),
+        },
         "pools_count": cfg.pool_count,
         "matrix": _matrix(proxies),
         "pools": [
@@ -224,10 +253,12 @@ def _build_meta(
 def _build_catalog(proxies: list[Proxy], countries: list[dict], cfg: Config, generated_at: str) -> dict:
     """A compact index the UI uses to build any combination and show counts."""
     return {
-        "version": "2.0.0",
+        "version": "2.1.0",
         "generated_at": generated_at,
         "total": len(proxies),
         "unique_ips": len({p.ip for p in proxies}),
+        "real_verified": sum(1 for p in proxies if p.real_ok is True),
+        "feed_count": len(feed_proxies(proxies, cfg.feed_limit)),
         "protocols": [
             {"key": proto, "count": sum(1 for p in proxies if _is_proto(p, proto))}
             for proto in PROTOCOLS
@@ -266,6 +297,8 @@ def _update_readme(readme_path: Path, meta: dict) -> None:
         f"| Mobile | {meta['by_kind']['mobile']:,} |\n"
         f"| HTTP / HTTPS | {meta['by_protocol']['http']:,} / {meta['by_protocol']['https']:,} |\n"
         f"| SOCKS4 / SOCKS5 | {meta['by_protocol']['socks4']:,} / {meta['by_protocol']['socks5']:,} |\n"
+        f"| Real-target verified | {meta.get('real_verified', 0):,} |\n"
+        f"| Client feed | {meta.get('feed_count', 0):,} |\n"
         f"| Sources (ok / total) | {meta['sources']['ok']:,} / {meta['sources']['total']:,} |\n"
         f"| Routed pools | {meta['pools_count']} |\n"
         "<!-- STATS:END -->"
@@ -324,6 +357,31 @@ def export(
         "proxies": [p.to_dict() for p in https_verified],
     })
     _write_text(api / "https_uri.txt", _txt_lines(https_verified, with_protocol=True))
+
+    # Real-target (OpenAI) verified exports + client feed ------------------
+    real_verified = [p for p in proxies if p.real_ok is True]
+    _write_text(api / "openai.txt", _txt_lines(real_verified, with_protocol=False))
+    _write_text(api / "openai_uri.txt", _txt_lines(real_verified, with_protocol=True))
+    _write_json(api / "openai.json", {
+        "generated_at": generated_at,
+        "count": len(real_verified),
+        "verification": (
+            "Proxy completed a request to the real upstream (default "
+            "https://api.openai.com/v1/models) with HTTP 200 or 401; 403 means blocked."
+        ),
+        "targets": list(cfg.real_target_urls),
+        "ok_statuses": list(cfg.real_target_ok_statuses),
+        "proxies": [p.to_dict() for p in real_verified],
+    })
+    feed = feed_proxies(proxies, cfg.feed_limit)
+    _write_text(api / "feed.txt", _txt_lines(feed, with_protocol=True))
+    _write_json(api / "feed.json", {
+        "generated_at": generated_at,
+        "count": len(feed),
+        "limit": max(1, min(int(cfg.feed_limit or 100), 100)),
+        "rules": "real_ok == true, protocol in (http, https, socks5), https_capable == true (or socks5), fastest first",
+        "proxies": [p.to_dict() for p in feed],
+    })
 
     # Type × protocol ------------------------------------------------------
     for kind in KINDS:
@@ -409,7 +467,7 @@ def export(
     _write_json(api / "random.json", [p.to_dict() for p in random_sample])
     _write_json(api / "sources.json", source_stats, pretty=True)
     _write_json(api / "schema.json", {
-        "version": "2.0.0",
+        "version": "2.1.0",
         "proxy": {
             "ip": "string",
             "port": "integer",
@@ -431,6 +489,14 @@ def export(
             "speed_tier": "fast | medium | slow | unknown",
             "last_checked": "ISO-8601 UTC",
             "https_capable": "boolean (HTTPS IP echo through HTTP CONNECT succeeded with target TLS certificate validation)",
+            "username": "string (optional proxy auth)",
+            "password": "string (optional proxy auth)",
+            "verdict": "ok | not_a_proxy | auth_required | target_limited | timeout | tls_error | transparent | precheck_failed | dead",
+            "ok_count": "integer (consecutive verified successes)",
+            "fail_streak": "integer (consecutive failed runs)",
+            "real_ok": "boolean | null (real upstream probe)",
+            "real_status": "HTTP status string from the real target (000 = unreachable)",
+            "real_checked": "ISO-8601 UTC of the last real-target probe",
             "pool": "integer",
             "sources": "array of source names",
         },
@@ -439,6 +505,11 @@ def export(
             "protocol": "api/v1/{proto}.txt",
             "https_verified_json": "api/v1/https.json",
             "https_verified_uri": "api/v1/https_uri.txt",
+            "openai_verified": "api/v1/openai.txt",
+            "openai_verified_json": "api/v1/openai.json",
+            "openai_verified_uri": "api/v1/openai_uri.txt",
+            "client_feed": "api/v1/feed.txt",
+            "client_feed_json": "api/v1/feed.json",
             "type": "api/v1/type/{kind}.txt",
             "type_protocol": "api/v1/type/{kind}/{proto}.txt",
             "anonymity": "api/v1/anonymity/{level}.txt",
@@ -463,6 +534,9 @@ def export(
         "by_protocol": meta["by_protocol"],
         "by_kind": meta["by_kind"],
         "by_speed": meta["by_speed"],
+        "real_verified": meta.get("real_verified", 0),
+        "openai_ok": meta.get("openai_ok", 0),
+        "feed_count": meta.get("feed_count", 0),
         "pools": cfg.pool_count,
         "sources": {
             "total": meta["sources"]["total"],

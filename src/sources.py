@@ -21,6 +21,7 @@ class Source:
     note: str = ""
     headers: dict = field(default_factory=dict)
     timeout: int | None = None
+    priority: int = 0             # measured yield hint (higher = better)
 
 
 # ---------------------------------------------------------------------------
@@ -28,10 +29,17 @@ class Source:
 # ---------------------------------------------------------------------------
 
 PUBLIC_SOURCES: list[Source] = [
+    # --- proxy-pool curated high-yield set (yuripu1997/proxy-pool) ---------
+    # proxy_format=protocolipport keeps the scheme on every line, so records
+    # are not mislabelled when a feed mixes protocols.
+    Source("ProxyScrape v4 SOCKS5", "https://api.proxyscrape.com/v4/free-proxy-list/get?request=display_proxies&protocol=socks5&proxy_format=protocolipport&format=text", "socks5", "text", "public", note="proxy-pool curated, measured yield 26-29%"),
+    Source("ProxyScrape v4 HTTP", "https://api.proxyscrape.com/v4/free-proxy-list/get?request=display_proxies&protocol=http&proxy_format=protocolipport&format=text", "http", "text", "public", note="proxy-pool curated, measured yield ~12%"),
+    Source("ProxyScrape v4 SOCKS4", "https://api.proxyscrape.com/v4/free-proxy-list/get?request=display_proxies&protocol=socks4&proxy_format=protocolipport&format=text", "socks4", "text", "public", note="proxy-pool curated"),
+    Source("proxifly raw all", "https://raw.githubusercontent.com/proxifly/free-proxy-list/main/proxies/all/data.txt", "http", "text", "public", note="proxy-pool curated source: proxifly"),
+    Source("proxifly raw SOCKS5", "https://raw.githubusercontent.com/proxifly/free-proxy-list/main/proxies/protocols/socks5/data.txt", "socks5", "text", "public", note="proxy-pool curated source: proxifly_s5"),
+    Source("proxifly raw HTTP", "https://raw.githubusercontent.com/proxifly/free-proxy-list/main/proxies/protocols/http/data.txt", "http", "text", "public", note="proxy-pool curated source: proxifly_http"),
+
     # --- aggregator APIs ---------------------------------------------------
-    Source("ProxyScrape v4 HTTP", "https://api.proxyscrape.com/v4/free-proxy-list/get?request=display_proxies&protocol=http&proxy_format=ipport&format=text", "http", "text", "public"),
-    Source("ProxyScrape v4 SOCKS4", "https://api.proxyscrape.com/v4/free-proxy-list/get?request=display_proxies&protocol=socks4&proxy_format=ipport&format=text", "socks4", "text", "public"),
-    Source("ProxyScrape v4 SOCKS5", "https://api.proxyscrape.com/v4/free-proxy-list/get?request=display_proxies&protocol=socks5&proxy_format=ipport&format=text", "socks5", "text", "public"),
     Source("ProxyScrape v2 HTTP", "https://api.proxyscrape.com/v2/?request=displayproxies&protocol=http&timeout=10000&country=all&ssl=all&anonymity=all", "http", "text", "public"),
     Source("ProxyScrape v2 SOCKS4", "https://api.proxyscrape.com/v2/?request=displayproxies&protocol=socks4&timeout=10000&country=all", "socks4", "text", "public"),
     Source("ProxyScrape v2 SOCKS5", "https://api.proxyscrape.com/v2/?request=displayproxies&protocol=socks5&timeout=10000&country=all", "socks5", "text", "public"),
@@ -192,8 +200,58 @@ def _normalize_host(value: str) -> str:
 # Source builders
 # ---------------------------------------------------------------------------
 
+# Measured real-target yields published by yuripu1997/proxy-pool (probed
+# against api.openai.com). Higher priority sources are queued first and are
+# the default pool for direct ingest.
+SOURCE_PRIORITY: dict[str, int] = {
+    "ProxyScrape v4 SOCKS5": 29,
+    "monosans SOCKS5": 27,
+    "hideip.me HTTP": 23,
+    "monosans HTTP": 15,
+    "roosterkid HTTPS": 12,
+    "ProxyScrape v4 HTTP": 12,
+    "proxifly HTTP": 5,
+    "proxifly raw HTTP": 5,
+    "proxifly SOCKS5": 3,
+    "proxifly raw SOCKS5": 3,
+    "TheSpeedX SOCKS5": 3,
+    "monosans SOCKS4": 2,
+    "proxyscrape_s5": 29,
+    "proxyscrape_http": 12,
+    "proxyscrape_s4": 3,
+    "hideip": 23,
+    "monosans5": 27,
+    "monosans_s4": 2,
+    "vakhov": 5,
+    "proxifly": 3,
+}
+
+# Every proxy-pool source URL is covered by the registry. Kept for tests and
+# for the direct-ingest documentation.
+PROXY_POOL_SOURCE_URLS: tuple[str, ...] = (
+    "https://raw.githubusercontent.com/proxifly/free-proxy-list/main/proxies/all/data.txt",
+    "https://raw.githubusercontent.com/TheSpeedX/PROXY-List/master/http.txt",
+    "https://raw.githubusercontent.com/TheSpeedX/PROXY-List/master/socks4.txt",
+    "https://raw.githubusercontent.com/TheSpeedX/PROXY-List/master/socks5.txt",
+    "https://raw.githubusercontent.com/monosans/proxy-list/main/proxies/http.txt",
+    "https://raw.githubusercontent.com/monosans/proxy-list/main/proxies/socks4.txt",
+    "https://raw.githubusercontent.com/monosans/proxy-list/main/proxies/socks5.txt",
+    "https://raw.githubusercontent.com/vakhov/fresh-proxy-list/master/http.txt",
+    "https://raw.githubusercontent.com/zloi-user/hideip.me/main/http.txt",
+    "https://raw.githubusercontent.com/roosterkid/openproxylist/main/HTTPS_RAW.txt",
+    "https://api.proxyscrape.com/v4/free-proxy-list/get?request=display_proxies&protocol=socks5&proxy_format=protocolipport&format=text",
+    "https://api.proxyscrape.com/v4/free-proxy-list/get?request=display_proxies&protocol=http&proxy_format=protocolipport&format=text",
+    "https://api.proxyscrape.com/v4/free-proxy-list/get?request=display_proxies&protocol=socks4&proxy_format=protocolipport&format=text",
+    "https://raw.githubusercontent.com/proxifly/free-proxy-list/main/proxies/protocols/socks5/data.txt",
+    "https://raw.githubusercontent.com/proxifly/free-proxy-list/main/proxies/protocols/http/data.txt",
+)
+
+
 def build_public_sources() -> list[Source]:
     sources = list(PUBLIC_SOURCES)
+    for src in sources:
+        if not src.priority:
+            src.priority = SOURCE_PRIORITY.get(src.name, 1)
     # Direct publisher lists checked for HTTP 200 + parseable records on
     # 2026-12-06. Keep protocol shards separate so large SOCKS lists don't hide
     # HTTP results behind the per-source cap. Avoid renamed repository aliases.
@@ -214,8 +272,64 @@ def build_public_sources() -> list[Source]:
                 f"{name} {proto.upper()}",
                 f"https://raw.githubusercontent.com/{repo}/{branch}/{pattern.format(proto=proto)}",
                 proto.lower(), "text", "public", note=f"Publisher: https://github.com/{repo}",
+                priority=1,
             ))
-    return _dedupe_sources(sources)
+    sources = _dedupe_sources(sources)
+    # Highest measured yield first so `--limit-sources` gets the good sources.
+    sources.sort(key=lambda s: -s.priority)
+    return sources
+
+
+def build_webshare_source(cfg: Config) -> list[Source]:
+    """Optional Webshare API source (free tier: 10 authenticated proxies)."""
+    key = (cfg.webshare_key or "").strip()
+    if not key:
+        return []
+    return [Source(
+        name="Webshare API",
+        url="https://proxy.webshare.io/api/v2/proxy/list/?mode=direct&page=1&page_size=100",
+        protocol="http",
+        parser="json",
+        origin="webshare",
+        note="Webshare API v2 (requires webshare_key)",
+        headers={"Authorization": f"Token {key}", "Accept": "application/json"},
+        priority=20,
+    )]
+
+
+def parse_static_proxies(cfg: Config) -> list:
+    """Parse configured fixed proxies (scheme://[user:pass@]host:port, host:port)."""
+    from .models import Proxy
+
+    out: list = []
+    for raw in cfg.static_proxies or []:
+        line = str(raw).strip()
+        if not line:
+            continue
+        scheme = "http"
+        if "://" in line:
+            scheme, _, line = line.partition("://")
+            scheme = scheme.lower()
+        if scheme not in ("http", "https", "socks4", "socks5"):
+            scheme = "http"
+        username = password = ""
+        if "@" in line:
+            cred, _, line = line.rpartition("@")
+            if ":" in cred:
+                username, _, password = cred.partition(":")
+            else:
+                username = cred
+        host, sep, port_text = line.rpartition(":")
+        host = host.strip("[]")
+        if not sep or not port_text.isdigit():
+            continue
+        port = int(port_text)
+        if not host or not (1 <= port <= 65535):
+            continue
+        proxy = Proxy(ip=host, port=port, protocol=scheme, source="static",
+                      sources=["static"], username=username, password=password)
+        out.append(proxy)
+    return out
 
 
 def build_fofa_endpoint_sources(cfg: Config) -> list[Source]:
@@ -320,6 +434,7 @@ def build_sources(cfg: Config, limit: int | None = None) -> list[Source]:
     sources: list[Source] = []
     if cfg.sources_public:
         sources.extend(build_public_sources())
+    sources.extend(build_webshare_source(cfg))
     if cfg.sources_fofa_endpoints:
         sources.extend(build_fofa_endpoint_sources(cfg))
     if cfg.sources_fofa_api_catalog:

@@ -21,7 +21,7 @@ precheck_retry_limit: 1500 # retry promising endpoints at lower concurrency
 validate_retry_limit: 1500 # retry transient failures at lower concurrency
 judge_attempts: 2          # rotating HTTP and HTTPS judges per pass
 
-# Validation
+# Validation (strict checks ported from yuripu1997/proxy-pool)
 precheck: true
 judge_urls:
   - "http://checkip.amazonaws.com"
@@ -34,6 +34,38 @@ https_judge_urls:
   - "https://checkip.amazonaws.com"
 anonymity: true
 check_https: true
+use_nonce: true            # random ?_pc= nonce defeats cached fake echoes
+drop_transparent: true     # drop proxies whose exit IP equals the runner IP
+max_fail: 3                # consecutive failed runs before eviction
+
+# Real-target probe: 200/401 from api.openai.com means usable, 403 = blocked
+real_target_probe: true
+real_target_urls:
+  - "https://api.openai.com/v1/models"
+real_target_ok_statuses: [200, 401]
+real_target_timeout: 10
+real_target_concurrency: 80
+real_target_limit: 0       # 0 = probe every alive proxy
+real_target_fresh_hours: 6
+
+# Direct ingest: high-yield sources probed straight against the real target
+direct_ingest: true
+direct_sources:
+  - "ProxyScrape v4 SOCKS5"
+  - "monosans SOCKS5"
+  - "ProxyScrape v4 HTTP"
+  - "hideip.me HTTP"
+  - "monosans HTTP"
+  - "roosterkid HTTPS"
+direct_limit: 1200
+direct_concurrency: 80
+
+# Optional authenticated provider and fixed proxies
+webshare_key: ""           # Webshare free tier (10 authenticated proxies) when set
+static_proxies: []         # e.g. ["http://127.0.0.1:7890"] — never trimmed
+
+# Client feed export (real-target verified + HTTPS capable, max 100)
+feed_limit: 100
 
 # Geo / type classification
 geo:

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass, field
+from urllib.parse import quote
 
 KIND_RESIDENTIAL = "residential"
 KIND_DATACENTER = "datacenter"
@@ -21,6 +22,8 @@ class Proxy:
     protocol: str
     source: str = ""
     sources: list[str] = field(default_factory=list)
+    username: str = ""
+    password: str = ""
 
     # Geo / ownership
     country: str = ""
@@ -45,6 +48,14 @@ class Proxy:
     last_checked: str = ""
     https_capable: bool = False
 
+    # Strict verification evidence (proxy-pool style)
+    verdict: str = "unknown"
+    ok_count: int = 0
+    fail_streak: int = 0
+    real_ok: bool | None = None
+    real_status: str = ""
+    real_checked: str = ""
+
     # Pool routing
     pool: int = 0
 
@@ -61,8 +72,28 @@ class Proxy:
         return f"{self.ip}:{self.port}"
 
     @property
+    def hostport(self) -> str:
+        return f"{self.ip}:{self.port}"
+
+    @property
+    def endpoint(self) -> str:
+        """host:port with optional user:pass@ credentials (no scheme)."""
+        if self.username:
+            user = quote(self.username, safe="")
+            pwd = quote(self.password or "", safe="")
+            return f"{user}:{pwd}@{self.ip}:{self.port}"
+        return f"{self.ip}:{self.port}"
+
+    @property
+    def proxy_url(self) -> str:
+        """Proxy URL suitable for aiohttp's ``proxy=`` argument (always http://)."""
+        if self.protocol in ("socks4", "socks5"):
+            return f"{self.protocol}://{self.endpoint}"
+        return f"http://{self.endpoint}"
+
+    @property
     def url(self) -> str:
-        return f"{self.protocol}://{self.ip}:{self.port}"
+        return f"{self.protocol}://{self.endpoint}"
 
     @property
     def key(self) -> tuple[str, int, str]:
@@ -125,6 +156,14 @@ class Proxy:
             "port": self.port,
             "protocol": self.protocol,
             "address": self.address,
+            "username": self.username,
+            "password": self.password,
+            "verdict": self.verdict,
+            "ok_count": self.ok_count,
+            "fail_streak": self.fail_streak,
+            "real_ok": self.real_ok,
+            "real_status": self.real_status,
+            "real_checked": self.real_checked,
             "country": self.country,
             "country_code": self.country_code,
             "city": self.city,
@@ -153,7 +192,17 @@ class Proxy:
             protocol=data.get("protocol", "http"),
             source=(data.get("sources") or [""])[0] if data.get("sources") else "",
             sources=list(data.get("sources") or []),
+            username=str(data.get("username", "") or ""),
+            password=str(data.get("password", "") or ""),
         )
+        if data.get("verdict"):
+            proxy.verdict = str(data["verdict"])
+        proxy.ok_count = int(data.get("ok_count", 0) or 0)
+        proxy.fail_streak = int(data.get("fail_streak", 0) or 0)
+        if "real_ok" in data and data["real_ok"] is not None:
+            proxy.real_ok = bool(data["real_ok"])
+        proxy.real_status = str(data.get("real_status", "") or "")
+        proxy.real_checked = str(data.get("real_checked", "") or "")
         for attr in (
             "country", "country_code", "city", "isp", "org", "asn", "asname",
             "kind", "anonymity", "speed_tier", "last_checked",

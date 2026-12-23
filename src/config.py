@@ -16,6 +16,18 @@ DEFAULT_JUDGE_URLS = [
     "http://icanhazip.com",
 ]
 
+# Sources borrowed from yuripu1997/proxy-pool's measured high-yield set.
+# Used by the direct-ingest path (probe the real target, bypass echo-endpoint
+# false negatives for SOCKS proxies).
+DEFAULT_DIRECT_SOURCES = [
+    "ProxyScrape v4 SOCKS5",
+    "monosans SOCKS5",
+    "ProxyScrape v4 HTTP",
+    "hideip.me HTTP",
+    "monosans HTTP",
+    "roosterkid HTTPS",
+]
+
 
 @dataclass
 class Config:
@@ -44,9 +56,36 @@ class Config:
     judge_urls: list[str] = field(default_factory=lambda: list(DEFAULT_JUDGE_URLS))
     anonymity: bool = True
     check_https: bool = True
+    use_nonce: bool = True
+    drop_transparent: bool = True
+    max_fail: int = 3
     https_judge_urls: list[str] = field(default_factory=lambda: [
         "https://api.ipify.org?format=json", "https://icanhazip.com", "https://checkip.amazonaws.com",
     ])
+
+    # Real-target probe (api.openai.com by default): 401/200 means usable.
+    # Defaults to off in the dataclass so unit tests stay hermetic; config.yaml
+    # enables it for production runs.
+    real_target_probe: bool = False
+    real_target_urls: list[str] = field(default_factory=lambda: ["https://api.openai.com/v1/models"])
+    real_target_ok_statuses: list[int] = field(default_factory=lambda: [200, 401])
+    real_target_timeout: int = 10
+    real_target_concurrency: int = 80
+    real_target_limit: int = 0        # 0 = probe every alive proxy
+    real_target_fresh_hours: int = 6
+
+    # Direct ingest from high-yield sources through the real target
+    direct_ingest: bool = False
+    direct_sources: list[str] = field(default_factory=lambda: list(DEFAULT_DIRECT_SOURCES))
+    direct_limit: int = 1200
+    direct_concurrency: int = 80
+
+    # Optional authenticated provider (Webshare free tier) and fixed proxies
+    webshare_key: str = ""
+    static_proxies: list[str] = field(default_factory=list)
+
+    # Client feed export
+    feed_limit: int = 100
 
     # Geo
     geo_enabled: bool = True
@@ -111,6 +150,11 @@ class Config:
             "max_candidates", "max_alive", "max_per_source",
             "fetch_max_bytes", "validate_retry_limit", "precheck_retry_limit", "judge_attempts",
             "precheck", "anonymity", "check_https", "include_previous",
+            "use_nonce", "drop_transparent", "max_fail",
+            "real_target_probe", "real_target_timeout", "real_target_concurrency",
+            "real_target_limit", "real_target_fresh_hours",
+            "direct_ingest", "direct_limit", "direct_concurrency",
+            "webshare_key", "feed_limit",
         ]
         for key in simple_keys:
             if key in data:
@@ -120,6 +164,19 @@ class Config:
             cfg.judge_urls = [str(u) for u in data["judge_urls"]]
         if isinstance(data.get("https_judge_urls"), list) and data["https_judge_urls"]:
             cfg.https_judge_urls = [str(u) for u in data["https_judge_urls"]]
+        if isinstance(data.get("real_target_urls"), (list, tuple)) and data["real_target_urls"]:
+            cfg.real_target_urls = [str(u) for u in data["real_target_urls"]]
+        if isinstance(data.get("real_target_ok_statuses"), (list, tuple)) and data["real_target_ok_statuses"]:
+            cfg.real_target_ok_statuses = [int(s) for s in data["real_target_ok_statuses"]]
+        if isinstance(data.get("direct_sources"), str):
+            cfg.direct_sources = [s.strip() for s in data["direct_sources"].split(",") if s.strip()]
+        elif isinstance(data.get("direct_sources"), (list, tuple)):
+            cfg.direct_sources = [str(s).strip() for s in data["direct_sources"] if str(s).strip()]
+        if isinstance(data.get("static_proxies"), str):
+            raw = data["static_proxies"].replace("\n", ",")
+            cfg.static_proxies = [s.strip() for s in raw.split(",") if s.strip()]
+        elif isinstance(data.get("static_proxies"), (list, tuple)):
+            cfg.static_proxies = [str(s).strip() for s in data["static_proxies"] if str(s).strip()]
 
         geo = data.get("geo") or {}
         if isinstance(geo, dict):

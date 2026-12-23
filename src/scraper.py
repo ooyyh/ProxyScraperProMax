@@ -142,6 +142,8 @@ def _meta_from_obj(obj: dict) -> dict:
     anonymity = _first(meta, ["anonymity", "anonymityLevel", "anonymity_level"])
     latency = _first(meta, ["latency", "latencyMs", "latency_ms", "responseTimeMs", "response_time", "speed"])
     city = _first(meta, ["city", "geoCity", "regionName"])
+    username = _first(meta, ["username", "user", "proxy_username"])
+    password = _first(meta, ["password", "pass", "proxy_password"])
 
     try:
         latency_value = float(latency) if latency is not None else 0.0
@@ -160,6 +162,8 @@ def _meta_from_obj(obj: dict) -> dict:
         "mobile": bool(mobile),
         "anonymity": str(anonymity or "unknown").lower(),
         "latency": latency_value,
+        "username": str(username or ""),
+        "password": str(password or ""),
     }
 
 
@@ -171,6 +175,8 @@ def _apply_meta(proxy: Proxy, meta: dict) -> None:
     proxy.meta_isp = proxy.meta_isp or meta.get("meta_isp", "")
     proxy.meta_asn = proxy.meta_asn or meta.get("meta_asn", "")
     proxy.asname = proxy.asname or meta.get("asname", "")
+    proxy.username = proxy.username or meta.get("username", "")
+    proxy.password = proxy.password or meta.get("password", "")
     if proxy.hosting is None and meta.get("hosting") is not None:
         proxy.hosting = meta["hosting"]
     if not proxy.mobile and meta.get("mobile"):
@@ -257,7 +263,10 @@ def _walk_json(obj: Any, source: Source, max_count: int, out: list[Proxy], seen:
     if len(out) >= max_count:
         return
     if isinstance(obj, dict):
-        ip = _first(obj, ["ip", "host", "server", "ipAddress", "proxy_host", "address"])
+        # Webshare/API records explicitly flag invalid entries.
+        if obj.get("valid") is False:
+            return
+        ip = _first(obj, ["ip", "host", "server", "ipAddress", "proxy_host", "proxy_address", "address"])
         port = _first(obj, ["port", "proxy_port", "portNumber"])
 
         # Strings such as "proxy": "http://1.2.3.4:8080"

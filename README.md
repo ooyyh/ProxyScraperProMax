@@ -52,9 +52,29 @@ IP-routed pools.
 
 ## Features
 
-- HTTP, HTTPS, SOCKS4 and SOCKS5 support (async `aiohttp` + `aiohttp-socks`).
+- **Strict checks ported from [yuripu1997/proxy-pool](https://github.com/yuripu1997/proxy-pool):**
+  - A fresh random `?_pc=<nonce>` query string on every judge request defeats
+    proxy/upstream caching that would replay a fake IP echo.
+  - Explicit per-proxy `verdict`: `ok`, `not_a_proxy` (HTML homepage rejected
+    on the first judge), `auth_required` (407), `target_limited` (judge
+    throttling, retried), `timeout`, `tls_error`, `transparent`, `dead`.
+  - Transparent proxies (exit IP == runner IP) are dropped by default
+    (`drop_transparent: true`).
+  - **Real-target probe** against `https://api.openai.com/v1/models`:
+    HTTP 200/401 = usable (`real_ok`), 403 = blocked, 000 = unreachable.
+    Results are cached for `real_target_fresh_hours` (6h).
+  - **Direct ingest** from the high-yield sources (`ProxyScrape v4 SOCKS5`,
+    `monosans SOCKS5`, `hideip.me HTTP`, ...) straight through the real target,
+    fixing echo-endpoint false negatives for SOCKS proxies.
+  - Consecutive-failure eviction (`max_fail: 3`) persisted in `data/streaks.json`.
+  - Optional Webshare API (`webshare_key`) and fixed `static_proxies`.
+- HTTP, HTTPS, SOCKS4 and SOCKS5 support (async `aiohttp` + `aiohttp-socks`,
+  including optional proxy `username`/`password` authentication).
 - HTTPS capability probe: HTTP proxies that complete a TLS CONNECT are tagged
   `https_capable` and included in `https.txt`. The HTTPS count can overlap HTTP.
+- Real-target exports: `openai.txt` / `openai.json` / `openai_uri.txt` plus the
+  client feed `feed.txt` / `feed.json` (real-target verified, HTTPS-capable,
+  http/https/socks5, hard cap 100, fastest first).
 - Country, protocol, anonymity, speed-tier and residential/datacenter/mobile splits.
 - **Fine-grained matrix**: fetch any `protocol 脳 country 脳 type` combination
   directly, e.g. `country/US/http/residential.txt` = HTTP 路 US 路 residential.
@@ -119,6 +139,13 @@ Run the offline network/parser regressions (also required by the publish workflo
 ```bash
 uv run --no-project --with aiohttp --with aiohttp-socks --with pyyaml python -m unittest discover -s tests -v
 ```
+
+`tests/test_proxy_pool_port.py` covers the proxy-pool port with local fake
+HTTP/SOCKS5 proxy + judge servers: source registry and priorities, nonce
+cache-busting, not_a_proxy early exit, 407 auth_required, rate-limit
+transients, transparent dropping, real-target probe over HTTP and SOCKS5,
+direct ingest, OpenAI/feed exports, 3-strike eviction, and a full end-to-end
+pipeline run.
 
 ## Architecture
 
@@ -189,7 +216,9 @@ uv run --no-project --with pyyaml python -c "from pathlib import Path; import js
 | `--skip-validate` | Skip liveness checks (pipeline debug) |
 | `--skip-geo` | Skip geo enrichment |
 | `--no-precheck` | Disable the TCP reachability pre-check |
-| `--no-previous` | Do not merge the previous run鈥檚 alive list |
+| `--no-previous` | Do not merge the previous run's alive list |
+| `--skip-real-target` | Disable the real-target (OpenAI) probe |
+| `--skip-direct` | Disable direct real-target ingest |
 
 ## Output layout
 
@@ -206,6 +235,8 @@ docs/
     鈹溾攢鈹€ all.txt                # protocol://ip:port
     鈹溾攢鈹€ all_ipport.txt         # unique ip:port
     鈹溾攢鈹€ http.txt / https.txt / socks4.txt / socks5.txt
+    鈹溾攢鈹€ openai.txt / openai_uri.txt / openai.json   # real-target verified
+    鈹溾攢鈹€ feed.txt / feed.json                         # client feed (<=100)
     鈹溾攢鈹€ type/{kind}.json|.txt  # residential / datacenter / mobile / unknown
     鈹溾攢鈹€ type/{kind}/{proto}.json|.txt
     鈹溾攢鈹€ country/{CC}.json|.txt
@@ -284,8 +315,16 @@ The UI builder writes the same path. Facet counts for building are in
   "speed_tier": "fast",
   "last_checked": "2026-12-04T12:00:00Z",
   "https_capable": true,
+  "username": "",
+  "password": "",
+  "verdict": "ok",
+  "ok_count": 3,
+  "fail_streak": 0,
+  "real_ok": true,
+  "real_status": "401",
+  "real_checked": "2026-12-04T12:00:05Z",
   "pool": 7,
-  "sources": ["TheSpeedX HTTP", "proxifly HTTP"]
+  "sources": ["TheSpeedX HTTP", "proxifly HTTP", "direct-real-target"]
 }
 ```
 
@@ -421,6 +460,34 @@ geo:
   max_per_run: 6000
 
 check_https: true
+use_nonce: true
+drop_transparent: true
+max_fail: 3
+
+real_target_probe: true
+real_target_urls:
+  - "https://api.openai.com/v1/models"
+real_target_ok_statuses: [200, 401]
+real_target_timeout: 10
+real_target_concurrency: 80
+real_target_limit: 0
+real_target_fresh_hours: 6
+
+direct_ingest: true
+direct_sources:
+  - "ProxyScrape v4 SOCKS5"
+  - "monosans SOCKS5"
+  - "ProxyScrape v4 HTTP"
+  - "hideip.me HTTP"
+  - "monosans HTTP"
+  - "roosterkid HTTPS"
+direct_limit: 1200
+direct_concurrency: 80
+
+webshare_key: ""
+static_proxies: []
+feed_limit: 100
+
 https_judge_urls:
   - "https://icanhazip.com"
 
@@ -438,12 +505,21 @@ sources:
 
 ## Source mix
 
-- **Public:** ProxyScrape v2/v4, ProxyScraper.com/.de, ProxyList.download,
-  OpenProxyList, ProxySpace, spys.me, free-proxy-list.net, sslproxies.org,
-  socks-proxy.net, hotproxylist.info, rapidproxylist.org, proxifly,
-  TheSpeedX, monosans, ShiftyTR, clarketm, proxmint, Dahono, iplocate,
-  hideip.me, mmpx12, prxchk, roosterkid, jetkai, GeoNode, HProxy, litport,
-  ProxyNest, Skuuy and more.
+- **Public:** ProxyScrape v2/v4 (`protocolipport` format), ProxyScraper.com/.de,
+  ProxyList.download, OpenProxyList, ProxySpace, spys.me, free-proxy-list.net,
+  sslproxies.org, socks-proxy.net, hotproxylist.info, rapidproxylist.org,
+  proxifly (raw all/protocols), TheSpeedX, monosans, ShiftyTR, clarketm,
+  proxmint, Dahono, iplocate, hideip.me, mmpx12, prxchk, roosterkid, jetkai,
+  GeoNode, HProxy, litport, ProxyNest, Skuuy and more.
+- **proxy-pool curated set:** every source URL from yuripu1997/proxy-pool is
+  registered (proxifly, TheSpeedX x3, monosans x3, vakhov, hideip.me,
+  roosterkid, ProxyScrape v4 http/socks4/socks5, proxifly socks5/http). Sources
+  carry a measured-yield `priority` (ProxyScrape SOCKS5 29, monosans SOCKS5 27,
+  hideip.me 23, ...) and are queued highest-yield first.
+- **Webshare (optional):** set `webshare_key` to pull the 10 authenticated
+  free-tier proxies from the official API.
+- **Static:** `static_proxies` (e.g. a local Clash `http://127.0.0.1:7890`) are
+  never trimmed or evicted, even if the candidate cap is hit.
 - **FOFA:** verified data endpoints, ProxyPool managers, provider pages and
   API/TXT candidates.
 
@@ -454,6 +530,9 @@ sources:
 - Geo lookups use ip-api鈥檚 free batch endpoint; the cache keeps repeat runs fast.
 - `docs/` is a build artifact; edit `web/` for the site shell and `src/` for the
   pipeline.
+- Authenticated proxies (Webshare or `static_proxies` with credentials) are
+  exported with `username`/`password` in JSON and `user:pass@host:port` in TXT
+  so clients can use them. Keep exports containing credentials private.
 
 ## License
 
