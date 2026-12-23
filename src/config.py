@@ -73,6 +73,13 @@ class Config:
     real_target_concurrency: int = 80
     real_target_limit: int = 0        # 0 = probe every alive proxy
     real_target_fresh_hours: int = 6
+    # "aiohttp" (default, hermetic tests) | "curl" (proxy-pool style, supports
+    # --preproxy chaining) | "auto" (curl if installed, else aiohttp)
+    real_target_engine: str = "aiohttp"
+    upstream_proxy: str = ""          # curl --preproxy, e.g. http://127.0.0.1:7897
+    # Gate the exported pool to usability-verified proxies only
+    # (real_ok == true AND HTTPS proven). config.yaml enables it.
+    require_usability: bool = False
 
     # Direct ingest from high-yield sources through the real target
     direct_ingest: bool = False
@@ -153,6 +160,7 @@ class Config:
             "use_nonce", "drop_transparent", "max_fail",
             "real_target_probe", "real_target_timeout", "real_target_concurrency",
             "real_target_limit", "real_target_fresh_hours",
+            "real_target_engine", "upstream_proxy", "require_usability",
             "direct_ingest", "direct_limit", "direct_concurrency",
             "webshare_key", "feed_limit",
         ]

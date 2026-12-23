@@ -62,12 +62,20 @@ IP-routed pools.
     (`drop_transparent: true`).
   - **Real-target probe** against `https://api.openai.com/v1/models`:
     HTTP 200/401 = usable (`real_ok`), 403 = blocked, 000 = unreachable.
-    Results are cached for `real_target_fresh_hours` (6h).
+    Results are cached for `real_target_fresh_hours` (6h). Uses curl
+    (`real_target_engine: curl`, proxy-pool style) so an optional
+    `upstream_proxy` / `PSPM_UPSTREAM_PROXY` (e.g. `http://127.0.0.1:7897`)
+    can `--preproxy` the probe when the host cannot reach OpenAI directly.
+  - **Usability gate** (`require_usability: true`): the exported pool only
+    contains proxies verified against the real target over HTTPS
+    (`usable = real_ok AND (https_capable OR real_tls)`). Echo-only proxies are
+    counted in stats but never exported, so scraped means usable.
   - **Direct ingest** from the high-yield sources (`ProxyScrape v4 SOCKS5`,
     `monosans SOCKS5`, `hideip.me HTTP`, ...) straight through the real target,
     fixing echo-endpoint false negatives for SOCKS proxies.
   - Consecutive-failure eviction (`max_fail: 3`) persisted in `data/streaks.json`.
-  - Optional Webshare API (`webshare_key`) and fixed `static_proxies`.
+  - Optional Webshare API (`webshare_key` or env `WEBSHARE_KEY`; free tier = 10
+    authenticated proxies) and fixed `static_proxies`.
 - HTTP, HTTPS, SOCKS4 and SOCKS5 support (async `aiohttp` + `aiohttp-socks`,
   including optional proxy `username`/`password` authentication).
 - HTTPS capability probe: HTTP proxies that complete a TLS CONNECT are tagged
@@ -323,6 +331,8 @@ The UI builder writes the same path. Facet counts for building are in
   "real_ok": true,
   "real_status": "401",
   "real_checked": "2026-12-04T12:00:05Z",
+  "real_tls": true,
+  "usable": true,
   "pool": 7,
   "sources": ["TheSpeedX HTTP", "proxifly HTTP", "direct-real-target"]
 }
@@ -472,6 +482,9 @@ real_target_timeout: 10
 real_target_concurrency: 80
 real_target_limit: 0
 real_target_fresh_hours: 6
+real_target_engine: curl     # curl | aiohttp | auto
+upstream_proxy: ""           # curl --preproxy (or env PSPM_UPSTREAM_PROXY)
+require_usability: true      # export ONLY HTTPS + OpenAI usability-verified proxies
 
 direct_ingest: true
 direct_sources:
@@ -533,6 +546,9 @@ sources:
 - Authenticated proxies (Webshare or `static_proxies` with credentials) are
   exported with `username`/`password` in JSON and `user:pass@host:port` in TXT
   so clients can use them. Keep exports containing credentials private.
+- Secrets stay out of `config.yaml`: `WEBSHARE_KEY` supplies `webshare_key`,
+  and `PSPM_UPSTREAM_PROXY` supplies `upstream_proxy` (used both as the source
+  fetcher proxy and the real-target curl `--preproxy`).
 
 ## License
 

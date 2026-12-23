@@ -47,6 +47,13 @@ real_target_timeout: 10
 real_target_concurrency: 80
 real_target_limit: 0       # 0 = probe every alive proxy
 real_target_fresh_hours: 6
+real_target_engine: curl   # curl (proxy-pool style, supports --preproxy) | aiohttp | auto
+upstream_proxy: ""         # curl --preproxy; also read from env PSPM_UPSTREAM_PROXY
+                           # e.g. "http://127.0.0.1:7897" when api.openai.com is blocked directly
+
+# Usability gate: export ONLY proxies verified against the real target over
+# HTTPS (OpenAI 200/401 + TLS). Off pool is kept in stats only.
+require_usability: true
 
 # Direct ingest: high-yield sources probed straight against the real target
 direct_ingest: true
@@ -61,7 +68,7 @@ direct_limit: 1200
 direct_concurrency: 80
 
 # Optional authenticated provider and fixed proxies
-webshare_key: ""           # Webshare free tier (10 authenticated proxies) when set
+webshare_key: ""           # Webshare free tier (10 authenticated proxies); env WEBSHARE_KEY also works
 static_proxies: []         # e.g. ["http://127.0.0.1:7890"] — never trimmed
 
 # Client feed export (real-target verified + HTTPS capable, max 100)

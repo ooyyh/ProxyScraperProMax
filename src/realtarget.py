@@ -15,6 +15,8 @@ Two entry points:
 from __future__ import annotations
 
 import asyncio
+import os
+import shutil
 import time
 from collections import Counter
 from datetime import datetime, timedelta, timezone
@@ -27,6 +29,61 @@ from .models import Proxy
 
 USER_AGENT = "ProxyScraperProMax/2.1 (+https://github.com/ooyyh/ProxyScraperProMax)"
 TIME_FMT = "%Y-%m-%dT%H:%M:%SZ"
+CURL_BIN = shutil.which("curl") or shutil.which("curl.exe") or ""
+
+
+def curl_proxy_url(proxy: Proxy) -> str:
+    """Proxy URL for curl -x (remote DNS for SOCKS so exit resolves the host)."""
+    if proxy.protocol == "socks5":
+        return f"socks5h://{proxy.endpoint}"
+    if proxy.protocol == "socks4":
+        return f"socks4a://{proxy.endpoint}"
+    return f"http://{proxy.endpoint}"
+
+
+def _curl_command(proxy: Proxy, url: str, timeout: float, preproxy: str = "") -> list[str]:
+    """Build the curl command for a real-target probe (proxy-pool style).
+
+    --noproxy "" avoids curl honouring NO_PROXY=127.0.0.1 (would bypass local
+    fake proxies in tests). --preproxy chains through e.g. a local Clash proxy
+    when direct access to the real target is blocked on the host network.
+    """
+    cmd = [
+        CURL_BIN or "curl", "-s", "-m", str(timeout),
+        "-o", os.devnull, "-w", "%{http_code} %{time_total}",
+        "--noproxy", "", "-x", curl_proxy_url(proxy),
+    ]
+    if proxy.protocol in ("http", "https") and proxy.username:
+        cmd.append("--proxy-basic")
+    if preproxy:
+        cmd += ["--preproxy", preproxy]
+    cmd.append(url)
+    return cmd
+
+
+def _engine(cfg: Config) -> str:
+    engine = (cfg.real_target_engine or "aiohttp").lower()
+    if engine == "auto":
+        return "curl" if CURL_BIN else "aiohttp"
+    if engine == "curl" and not CURL_BIN:
+        return "aiohttp"
+    return engine
+
+
+async def _probe_curl(proxy: Proxy, url: str, timeout: float, preproxy: str = "") -> tuple[str, float]:
+    started = time.monotonic()
+    try:
+        proc = await asyncio.create_subprocess_exec(
+            *_curl_command(proxy, url, timeout, preproxy),
+            stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.DEVNULL,
+        )
+        out, _ = await asyncio.wait_for(proc.communicate(), timeout=timeout + 8)
+        parts = out.decode("utf-8", "replace").strip().split()
+        status = parts[0] if parts and parts[0].isdigit() else "000"
+        latency = float(parts[1]) * 1000 if len(parts) > 1 else (time.monotonic() - started) * 1000
+        return status, (latency if status != "000" else 0.0)
+    except Exception:
+        return "000", 0.0
 
 
 def _now() -> str:
@@ -87,8 +144,11 @@ async def _probe_proxy(
     cfg: Config, proxy: Proxy, session: aiohttp.ClientSession | None, timeout: float
 ) -> tuple[str, float, str]:
     """Try configured real-target URLs in order; the first HTTP status wins."""
+    use_curl = _engine(cfg) == "curl"
     for url in cfg.real_target_urls:
-        if proxy.protocol in ("socks4", "socks5"):
+        if use_curl:
+            status, latency = await _probe_curl(proxy, url, timeout, cfg.upstream_proxy)
+        elif proxy.protocol in ("socks4", "socks5"):
             status, latency = await _probe_socks(proxy, url, timeout)
         elif session is not None:
             status, latency = await _probe_http(session, proxy, url, timeout)
@@ -111,9 +171,11 @@ def _ok_statuses(cfg: Config) -> set[int]:
 
 def _apply_probe(proxy: Proxy, status: str, latency: float, url: str, ok_statuses: set[int], now: str, mark_alive: bool) -> bool:
     good = status.isdigit() and int(status) in ok_statuses
+    is_tls = url.lower().startswith("https://")
     proxy.real_ok = bool(good)
     proxy.real_status = status
     proxy.real_checked = now
+    proxy.real_tls = bool(good and is_tls)
     if good:
         if latency > 0 and (proxy.speed_ms <= 0 or mark_alive):
             proxy.speed_ms = latency
@@ -128,7 +190,7 @@ def _apply_probe(proxy: Proxy, status: str, latency: float, url: str, ok_statuse
                 proxy.sources.append("direct-real-target")
             # Reaching an HTTPS real target through an HTTP proxy proves the
             # CONNECT+TLS path works, so https_capable is justified.
-            if proxy.protocol in ("http", "https") and url.lower().startswith("https://"):
+            if proxy.protocol in ("http", "https") and is_tls:
                 proxy.https_capable = True
     elif mark_alive:
         proxy.is_alive = False

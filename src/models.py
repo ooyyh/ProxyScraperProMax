@@ -55,6 +55,7 @@ class Proxy:
     real_ok: bool | None = None
     real_status: str = ""
     real_checked: str = ""
+    real_tls: bool = False   # real-target success was over https:// (proves TLS)
 
     # Pool routing
     pool: int = 0
@@ -99,6 +100,12 @@ class Proxy:
     def key(self) -> tuple[str, int, str]:
         return (self.ip, self.port, self.protocol)
 
+    @property
+    def usable(self) -> bool:
+        """Usability-verified: real target answered 200/401 AND HTTPS is proven
+        (CONNECT+TLS for HTTP proxies, or real_tls over SOCKS)."""
+        return self.real_ok is True and (self.https_capable or self.real_tls)
+
     def add_source(self, name: str) -> None:
         if not name:
             return
@@ -111,6 +118,11 @@ class Proxy:
             self.sources.append(name)
 
     def merge_meta(self, other: "Proxy") -> None:
+        # Authenticated feeds (Webshare) may share ip:port with a free list
+        # entry; never lose the credentials during dedupe.
+        if not self.username and other.username:
+            self.username = other.username
+            self.password = other.password
         for attr in (
             "country", "country_code", "city", "isp", "org", "asn", "asname",
             "meta_country_code", "meta_country", "meta_city", "meta_org",
@@ -164,6 +176,8 @@ class Proxy:
             "real_ok": self.real_ok,
             "real_status": self.real_status,
             "real_checked": self.real_checked,
+            "real_tls": self.real_tls,
+            "usable": self.usable,
             "country": self.country,
             "country_code": self.country_code,
             "city": self.city,
@@ -203,6 +217,7 @@ class Proxy:
             proxy.real_ok = bool(data["real_ok"])
         proxy.real_status = str(data.get("real_status", "") or "")
         proxy.real_checked = str(data.get("real_checked", "") or "")
+        proxy.real_tls = bool(data.get("real_tls", False))
         for attr in (
             "country", "country_code", "city", "isp", "org", "asn", "asname",
             "kind", "anonymity", "speed_tier", "last_checked",

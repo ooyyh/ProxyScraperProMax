@@ -474,6 +474,9 @@ class Scraper:
                         timeout=timeout,
                         allow_redirects=True,
                         ssl=False,
+                        # Optional local upstream proxy (e.g. Clash) lets the
+                        # scraper reach sources blocked on the host network.
+                        proxy=(self.cfg.upstream_proxy or None),
                     ) as resp:
                         raw, truncated = await read_bounded(resp.content, self.max_bytes)
                         status = resp.status

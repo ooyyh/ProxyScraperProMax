@@ -73,9 +73,9 @@ def feed_proxies(proxies: list[Proxy], feed_limit: int) -> list[Proxy]:
         p for p in proxies
         if p.real_ok is True
         and p.protocol in allowed
-        # HTTP(S) proxies need verified CONNECT+TLS; SOCKS5 reaches the real
-        # target directly (its real_ok already proves end-to-end TLS).
-        and (p.https_capable or p.protocol == "socks5")
+        # HTTPS must be proven: CONNECT+TLS for HTTP(S) proxies, or the real
+        # target probe itself succeeded over https:// (real_tls) for SOCKS.
+        and (p.https_capable or p.real_tls)
     ]
     out.sort(key=lambda p: (p.speed_ms if p.speed_ms > 0 else float("inf"), p.address))
     return out[:limit]
@@ -494,9 +494,11 @@ def export(
             "verdict": "ok | not_a_proxy | auth_required | target_limited | timeout | tls_error | transparent | precheck_failed | dead",
             "ok_count": "integer (consecutive verified successes)",
             "fail_streak": "integer (consecutive failed runs)",
-            "real_ok": "boolean | null (real upstream probe)",
+            "real_ok": "boolean | null (real upstream probe, 200/401)",
             "real_status": "HTTP status string from the real target (000 = unreachable)",
             "real_checked": "ISO-8601 UTC of the last real-target probe",
+            "real_tls": "boolean (real-target probe succeeded over https://)",
+            "usable": "boolean (real_ok AND (https_capable OR real_tls))",
             "pool": "integer",
             "sources": "array of source names",
         },

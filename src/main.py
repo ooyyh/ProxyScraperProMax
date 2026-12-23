@@ -170,7 +170,9 @@ def cap_candidates(proxies: list[Proxy], limit: int) -> list[Proxy]:
         return (-len(families), hashlib.sha256(p.url.encode()).digest())
 
     def pinned(p: Proxy) -> bool:
-        return "previous-run" in p.sources or "static" in p.sources
+        # Keep verified history, user static entries and the small paid/
+        # authenticated Webshare set even when the candidate cap is tiny.
+        return "previous-run" in p.sources or "static" in p.sources or "Webshare API" in p.sources
 
     previous = sorted((p for p in proxies if pinned(p)), key=rank)
     # The limit budgets discovery, never evicts a previously verified node.
@@ -189,6 +191,14 @@ def cap_candidates(proxies: list[Proxy], limit: int) -> list[Proxy]:
             if groups[protocol] and len(selected) < limit:
                 selected.append(groups[protocol].popleft())
     return selected
+
+
+def filter_usable(proxies: list[Proxy], cfg: Config) -> list[Proxy]:
+    """Usability gate: keep only proxies verified against the real target over
+    HTTPS (OpenAI 200/401 + TLS). User-configured static proxies are exempt."""
+    if not cfg.require_usability:
+        return list(proxies)
+    return [p for p in proxies if "static" in p.sources or p.usable]
 
 
 def trim_alive(proxies: list[Proxy], limit: int) -> list[Proxy]:
@@ -263,6 +273,7 @@ def apply_overrides(cfg: Config, args: argparse.Namespace) -> None:
         cfg.include_previous = False
     if args.skip_real_target:
         cfg.real_target_probe = False
+        cfg.require_usability = False
     if args.skip_direct:
         cfg.direct_ingest = False
 
@@ -370,6 +381,22 @@ async def run(cfg: Config, args: argparse.Namespace) -> int:
     validation_stats["direct_ingest"] = direct_stats
     validation_stats["alive_with_direct"] = len(alive)
 
+    # Usability gate: only export proxies that actually passed the real target
+    # over HTTPS (or SOCKS real_tls). This is the "scraped means usable" step.
+    if cfg.require_usability and cfg.real_target_probe and not args.skip_validate:
+        before_gate = len(alive)
+        alive = filter_usable(alive, cfg)
+        validation_stats["usability_gate"] = {
+            "before": before_gate,
+            "kept": len(alive),
+            "dropped": before_gate - len(alive),
+        }
+        print(
+            f"[usability] kept={len(alive):,}/{before_gate:,} "
+            f"(real target HTTPS 200/401 verified)",
+            flush=True,
+        )
+
     # Consecutive-failure bookkeeping (eviction after max_fail failed runs).
     eviction = update_streaks(
         cfg.data_path / STREAKS_FILE,
@@ -426,6 +453,12 @@ def main() -> None:
     args = parse_args()
     root = Path(args.config).resolve().parent if Path(args.config).exists() else Path.cwd()
     cfg = load_config(args.config, root=root)
+    # Secrets and host-specific wiring come from the environment so they are
+    # never committed to config.yaml.
+    if not cfg.webshare_key:
+        cfg.webshare_key = os.environ.get("WEBSHARE_KEY", "").strip()
+    if not cfg.upstream_proxy:
+        cfg.upstream_proxy = os.environ.get("PSPM_UPSTREAM_PROXY", "").strip()
     apply_overrides(cfg, args)
     try:
         raise SystemExit(asyncio.run(run(cfg, args)))

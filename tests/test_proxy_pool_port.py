@@ -14,9 +14,9 @@ from aiohttp import web
 
 from src.config import Config, DEFAULT_DIRECT_SOURCES, load_config
 from src.exporter import export, feed_proxies
-from src.main import cap_candidates, dedupe, trim_alive, update_streaks
+from src.main import cap_candidates, dedupe, filter_usable, trim_alive, update_streaks
 from src.models import Proxy
-from src.realtarget import _apply_probe, probe_direct_candidates, probe_real_targets
+from src.realtarget import CURL_BIN, _apply_probe, _curl_command, probe_direct_candidates, probe_real_targets
 from src.scraper import parse_json, parse_text
 from src.sources import (
     PROXY_POOL_SOURCE_URLS,
@@ -240,11 +240,32 @@ class SourcePortTests(unittest.TestCase):
     def test_proxy_roundtrip_preserves_new_fields(self):
         p = Proxy("1.1.1.1", 8080, "http", sources=["s"], username="u", password="p",
                   verdict="ok", ok_count=4, fail_streak=2, real_ok=True, real_status="401",
-                  real_checked="2026-12-23T00:00:00Z")
+                  real_checked="2026-12-23T00:00:00Z", real_tls=True, https_capable=True)
         again = Proxy.from_dict(p.to_dict())
         self.assertEqual(again.to_dict(), p.to_dict())
+        self.assertTrue(again.real_tls)
+        self.assertTrue(again.usable)
         self.assertEqual(again.endpoint, "u:p@1.1.1.1:8080")
         self.assertEqual(again.proxy_url, "http://u:p@1.1.1.1:8080")
+
+    def test_usable_predicate_and_filter_gate(self):
+        good_http = Proxy("1.1.1.1", 80, "http", real_ok=True, https_capable=True)
+        good_socks = Proxy("1.1.1.2", 1080, "socks5", real_ok=True, real_tls=True)
+        socks_real_tls = Proxy("1.1.1.3", 1080, "socks5", real_ok=True, real_tls=True, https_capable=False)
+        https_only = Proxy("1.1.1.4", 80, "http", real_ok=False, https_capable=True)
+        socks_no_tls = Proxy("1.1.1.5", 1080, "socks5", real_ok=True, real_tls=False, https_capable=False)
+        unknown_real = Proxy("1.1.1.6", 80, "http", real_ok=None, https_capable=True)
+        static = Proxy("127.0.0.1", 7890, "http", sources=["static"], real_ok=False)
+        rows = [good_http, good_socks, socks_real_tls, https_only, socks_no_tls, unknown_real, static]
+        self.assertTrue(good_http.usable)
+        self.assertTrue(good_socks.usable)
+        self.assertTrue(socks_real_tls.usable)
+        self.assertFalse(https_only.usable)
+        self.assertFalse(socks_no_tls.usable)
+        self.assertFalse(unknown_real.usable)
+        self.assertEqual(filter_usable(rows, Config(require_usability=False)), rows)
+        gated = filter_usable(rows, Config(require_usability=True))
+        self.assertEqual(gated, [good_http, good_socks, socks_real_tls, static])
 
     def test_config_yaml_enables_proxy_pool_features(self):
         cfg = load_config(Path(__file__).resolve().parents[1] / "config.yaml")
@@ -254,6 +275,8 @@ class SourcePortTests(unittest.TestCase):
         self.assertTrue(cfg.drop_transparent)
         self.assertEqual(cfg.max_fail, 3)
         self.assertEqual(cfg.real_target_ok_statuses, [200, 401])
+        self.assertEqual(cfg.real_target_engine, "curl")
+        self.assertTrue(cfg.require_usability)
         self.assertEqual(cfg.feed_limit, 100)
         for name in cfg.direct_sources:
             self.assertIn(name, DEFAULT_DIRECT_SOURCES)
@@ -544,10 +567,51 @@ class RealTargetTests(unittest.IsolatedAsyncioTestCase):
                             "2026-12-23T00:00:00Z", mark_alive=True)
         self.assertTrue(good)
         self.assertTrue(row.https_capable)
+        self.assertTrue(row.real_tls)
+        self.assertTrue(row.usable)
         sock = Proxy("1.1.1.1", 1080, "socks5")
         _apply_probe(sock, "401", 90.0, "https://api.openai.com/v1/models", {200, 401},
                      "2026-12-23T00:00:00Z", mark_alive=True)
         self.assertFalse(sock.https_capable)  # schema: https_capable = HTTP CONNECT only
+        self.assertTrue(sock.real_tls)       # but HTTPS is proven end-to-end over SOCKS
+        self.assertTrue(sock.usable)
+        # An http:// real target does not prove HTTPS.
+        plain = Proxy("1.1.1.2", 8080, "http")
+        _apply_probe(plain, "401", 10.0, "http://real.test/v1/models", {200, 401},
+                     "2026-12-23T00:00:00Z", mark_alive=True)
+        self.assertFalse(plain.real_tls)
+        self.assertFalse(plain.usable)
+
+    def test_curl_command_builder(self):
+        p = Proxy("1.2.3.4", 8080, "http", username="u", password="p")
+        cmd = _curl_command(p, "https://api.openai.com/v1/models", 10, "http://127.0.0.1:7897")
+        self.assertIn("-x", cmd)
+        self.assertIn("http://u:p@1.2.3.4:8080", cmd)
+        self.assertIn("--proxy-basic", cmd)
+        self.assertIn("--preproxy", cmd)
+        self.assertIn("http://127.0.0.1:7897", cmd)
+        self.assertIn("--noproxy", cmd)
+        self.assertEqual(cmd[-1], "https://api.openai.com/v1/models")
+        self.assertIn("socks5h://1.2.3.4:1080", _curl_command(Proxy("1.2.3.4", 1080, "socks5"), "https://x", 5))
+        self.assertIn("socks4a://1.2.3.4:1080", _curl_command(Proxy("1.2.3.4", 1080, "socks4"), "https://x", 5))
+        no_auth = _curl_command(Proxy("1.2.3.4", 8080, "http"), "https://x", 5)
+        self.assertNotIn("--proxy-basic", no_auth)
+
+    @unittest.skipUnless(CURL_BIN, "curl not installed")
+    async def test_real_target_curl_engine_against_local_proxy(self):
+        ok = await self.proxy()
+        blocked = await self.proxy(lambda url: (403, "text/html", b"<html>blocked</html>"))
+        cfg = Config(real_target_urls=["http://real.test/v1/models"], real_target_timeout=3,
+                     real_target_engine="curl")
+        p_ok = Proxy("127.0.0.1", ok.port, "http", is_alive=True)
+        p_bad = Proxy("127.0.0.1", blocked.port, "http", is_alive=True)
+        stats = await probe_real_targets([p_ok, p_bad], cfg, force=True)
+        self.assertEqual(stats["probed"], 2)
+        self.assertEqual(stats["ok"], 1)
+        self.assertEqual(p_ok.real_status, "401")
+        self.assertTrue(p_ok.real_ok)
+        self.assertEqual(p_bad.real_status, "403")
+        self.assertFalse(p_bad.real_ok)
 
 
 # ---------------------------------------------------------------------------
@@ -565,33 +629,34 @@ class ExportAndEvictionTests(unittest.TestCase):
                 Proxy("8.8.4.4", 1080, "socks4", real_ok=True, https_capable=True, speed_ms=5, last_checked="2026-12-23T00:00:00Z"),
                 Proxy("1.0.0.1", 8080, "http", real_ok=False, https_capable=True, speed_ms=5, last_checked="2026-12-23T00:00:00Z"),
                 Proxy("1.0.0.2", 1080, "socks5", real_ok=True, https_capable=True, speed_ms=80, last_checked="2026-12-23T00:00:00Z"),
-                Proxy("1.0.0.4", 1080, "socks5", real_ok=True, https_capable=False, speed_ms=20, last_checked="2026-12-23T00:00:00Z"),
+                Proxy("1.0.0.4", 1080, "socks5", real_ok=True, https_capable=False, real_tls=True, speed_ms=20, last_checked="2026-12-23T00:00:00Z"),
+                Proxy("1.0.0.5", 1080, "socks5", real_ok=True, https_capable=False, real_tls=False, speed_ms=15, last_checked="2026-12-23T00:00:00Z"),
                 Proxy("1.0.0.3", 8080, "http", real_ok=None, https_capable=True, speed_ms=1, last_checked="2026-12-23T00:00:00Z"),
             ]
             export(rows, [], cfg, {}, "")
             api = cfg.docs_path / "api" / "v1"
             openai = json.loads((api / "openai.json").read_text(encoding="utf-8"))
-            self.assertEqual(openai["count"], 5)
+            self.assertEqual(openai["count"], 6)
             self.assertEqual((api / "openai.txt").read_text().splitlines(),
-                             ["8.8.4.4:1080", "8.8.8.8:8080", "1.0.0.4:1080", "1.1.1.1:8080", "1.0.0.2:1080"])
-            # Feed: real_ok + (https_capable or socks5) + http/https/socks5, fastest first.
+                             ["8.8.4.4:1080", "8.8.8.8:8080", "1.0.0.5:1080", "1.0.0.4:1080", "1.1.1.1:8080", "1.0.0.2:1080"])
+            # Feed: real_ok + (https_capable or real_tls) + http/https/socks5, fastest first.
             feed_lines = (api / "feed.txt").read_text().splitlines()
             self.assertEqual(feed_lines, ["socks5://1.0.0.4:1080", "http://1.1.1.1:8080", "socks5://1.0.0.2:1080"])
             feed_json = json.loads((api / "feed.json").read_text(encoding="utf-8"))
             self.assertEqual(feed_json["count"], 3)
             meta = json.loads((api / "meta.json").read_text(encoding="utf-8"))
-            self.assertEqual(meta["real_verified"], 5)
-            self.assertEqual(meta["openai_ok"], 5)
+            self.assertEqual(meta["real_verified"], 6)
+            self.assertEqual(meta["openai_ok"], 6)
             self.assertEqual(meta["feed_count"], 3)
             catalog = json.loads((api / "catalog.json").read_text(encoding="utf-8"))
-            self.assertEqual(catalog["real_verified"], 5)
+            self.assertEqual(catalog["real_verified"], 6)
             self.assertEqual(catalog["feed_count"], 3)
             schema = json.loads((api / "schema.json").read_text(encoding="utf-8"))
             self.assertIn("openai_verified", schema["paths"])
             self.assertIn("client_feed", schema["paths"])
             self.assertIn("real_ok", schema["proxy"])
             state = json.loads((cfg.data_path / "state.json").read_text(encoding="utf-8"))
-            self.assertEqual(state["real_verified"], 5)
+            self.assertEqual(state["real_verified"], 6)
 
     def test_feed_cap_is_hard_100_and_filters(self):
         rows = [Proxy(f"1.0.{i // 250}.{i % 250 + 1}", 8000, "http", real_ok=True,
