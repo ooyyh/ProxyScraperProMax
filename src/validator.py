@@ -328,6 +328,7 @@ class Validator:
                             self._mark_alive(proxy, result)
                             self.stats['https_only'] += 1
                         proxy.https_capable = True
+                        proxy.web_tls = True
                         break
                     if self._failure_outcome(proxy, result, state):
                         break
@@ -344,10 +345,10 @@ class Validator:
             except ImportError as exc:
                 raise RuntimeError('aiohttp-socks is required: refusing to publish unverified SOCKS proxies') from exc
             proxy_type = ProxyType.SOCKS4 if proxy.protocol == 'socks4' else ProxyType.SOCKS5
-            judges = self._judges(proxy, self.http_judges, retry)
+            judges = [(j, False) for j in self._judges(proxy, self.http_judges, retry)]
             if self.cfg.check_https:
-                judges += self._judges(proxy, self.https_judges, retry)
-            for judge in judges:
+                judges += [(j, True) for j in self._judges(proxy, self.https_judges, retry)]
+            for judge, is_https in judges:
                 connector = ProxyConnector(
                     proxy_type=proxy_type, host=proxy.ip, port=proxy.port, rdns=True,
                     username=proxy.username or None, password=proxy.password or None,
@@ -356,8 +357,10 @@ class Validator:
                     result = await self._probe(session, judge, timeout=self.cfg.validate_timeout * factor)
                 if result[0]:
                     self._mark_alive(proxy, result)
-                    # https_capable denotes HTTP CONNECT in the existing API,
-                    # not TLS tunneled through a SOCKS transport.
+                    if is_https:
+                        # TLS tunneled through SOCKS: marks normal-website
+                        # usability; https_capable stays HTTP CONNECT only.
+                        proxy.web_tls = True
                     break
                 if self._failure_outcome(proxy, result, state):
                     break

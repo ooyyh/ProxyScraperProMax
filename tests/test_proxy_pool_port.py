@@ -240,32 +240,47 @@ class SourcePortTests(unittest.TestCase):
     def test_proxy_roundtrip_preserves_new_fields(self):
         p = Proxy("1.1.1.1", 8080, "http", sources=["s"], username="u", password="p",
                   verdict="ok", ok_count=4, fail_streak=2, real_ok=True, real_status="401",
-                  real_checked="2026-12-23T00:00:00Z", real_tls=True, https_capable=True)
+                  real_checked="2026-12-23T00:00:00Z", real_tls=True, web_tls=True, https_capable=True)
         again = Proxy.from_dict(p.to_dict())
         self.assertEqual(again.to_dict(), p.to_dict())
         self.assertTrue(again.real_tls)
+        self.assertTrue(again.web_tls)
         self.assertTrue(again.usable)
+        self.assertTrue(again.openai_ok)
         self.assertEqual(again.endpoint, "u:p@1.1.1.1:8080")
         self.assertEqual(again.proxy_url, "http://u:p@1.1.1.1:8080")
 
     def test_usable_predicate_and_filter_gate(self):
-        good_http = Proxy("1.1.1.1", 80, "http", real_ok=True, https_capable=True)
-        good_socks = Proxy("1.1.1.2", 1080, "socks5", real_ok=True, real_tls=True)
-        socks_real_tls = Proxy("1.1.1.3", 1080, "socks5", real_ok=True, real_tls=True, https_capable=False)
-        https_only = Proxy("1.1.1.4", 80, "http", real_ok=False, https_capable=True)
-        socks_no_tls = Proxy("1.1.1.5", 1080, "socks5", real_ok=True, real_tls=False, https_capable=False)
-        unknown_real = Proxy("1.1.1.6", 80, "http", real_ok=None, https_capable=True)
+        # OpenAI-verified HTTP proxy (HTTPS proven via CONNECT).
+        openai_http = Proxy("1.1.1.1", 80, "http", real_ok=True, https_capable=True)
+        # HTTP proxy usable for normal HTTPS websites, blocked by OpenAI (403).
+        web_only_http = Proxy("1.1.1.2", 80, "http", real_ok=False, https_capable=True)
+        # Echo-only HTTP proxy (no HTTPS proof, no OpenAI) -> dropped.
+        echo_only = Proxy("1.1.1.3", 80, "http", real_ok=None, https_capable=False)
+        # SOCKS5 verified via HTTPS echo judge only (normal web usable).
+        web_socks = Proxy("1.1.1.4", 1080, "socks5", real_ok=False, web_tls=True)
+        # SOCKS5 OpenAI-verified over HTTPS real target.
+        openai_socks = Proxy("1.1.1.5", 1080, "socks5", real_ok=True, real_tls=True)
+        # SOCKS5 OpenAI-verified via http:// real target only -> kept by OpenAI group.
+        socks_http_target = Proxy("1.1.1.6", 1080, "socks5", real_ok=True)
+        # SOCKS5 echo-only -> dropped.
+        socks_echo_only = Proxy("1.1.1.7", 1080, "socks5")
         static = Proxy("127.0.0.1", 7890, "http", sources=["static"], real_ok=False)
-        rows = [good_http, good_socks, socks_real_tls, https_only, socks_no_tls, unknown_real, static]
-        self.assertTrue(good_http.usable)
-        self.assertTrue(good_socks.usable)
-        self.assertTrue(socks_real_tls.usable)
-        self.assertFalse(https_only.usable)
-        self.assertFalse(socks_no_tls.usable)
-        self.assertFalse(unknown_real.usable)
+        rows = [openai_http, web_only_http, echo_only, web_socks, openai_socks,
+                socks_http_target, socks_echo_only, static]
+        self.assertTrue(openai_http.usable)
+        self.assertTrue(web_only_http.usable)
+        self.assertFalse(echo_only.usable)
+        self.assertTrue(web_socks.usable)
+        self.assertTrue(openai_socks.usable)
+        self.assertFalse(socks_http_target.usable)
+        self.assertTrue(socks_http_target.openai_ok)
+        self.assertTrue(openai_http.openai_ok)
+        self.assertFalse(web_only_http.openai_ok)
         self.assertEqual(filter_usable(rows, Config(require_usability=False)), rows)
         gated = filter_usable(rows, Config(require_usability=True))
-        self.assertEqual(gated, [good_http, good_socks, socks_real_tls, static])
+        self.assertEqual(gated, [openai_http, web_only_http, web_socks, openai_socks,
+                                 socks_http_target, static])
 
     def test_config_yaml_enables_proxy_pool_features(self):
         cfg = load_config(Path(__file__).resolve().parents[1] / "config.yaml")
@@ -466,6 +481,24 @@ class StrictValidationTests(unittest.IsolatedAsyncioTestCase):
         await validator._check_socks(row, asyncio.Semaphore(1))
         self.assertTrue(row.is_alive)
         self.assertEqual(row.verdict, "ok")
+        self.assertFalse(row.web_tls)
+
+    async def test_socks_https_judge_marks_web_tls(self):
+        from unittest.mock import AsyncMock
+        validator = Validator(Config(check_https=True, judge_attempts=1,
+                                     judge_urls=["http://echo.test"],
+                                     https_judge_urls=["https://echo.test"]))
+        validator._probe = AsyncMock(side_effect=[
+            ("", 0, None, "timeout"),
+            ("8.8.8.8", 20.0, None, ""),
+        ])
+        row = Proxy("1.1.1.1", 1080, "socks5")
+        await validator._check_socks(row, asyncio.Semaphore(1))
+        self.assertTrue(row.is_alive)
+        self.assertEqual(row.verdict, "ok")
+        self.assertTrue(row.web_tls)
+        self.assertFalse(row.https_capable)  # stays HTTP CONNECT only
+        self.assertTrue(row.usable)
 
 
 # ---------------------------------------------------------------------------
@@ -574,7 +607,9 @@ class RealTargetTests(unittest.IsolatedAsyncioTestCase):
                      "2026-12-23T00:00:00Z", mark_alive=True)
         self.assertFalse(sock.https_capable)  # schema: https_capable = HTTP CONNECT only
         self.assertTrue(sock.real_tls)       # but HTTPS is proven end-to-end over SOCKS
+        self.assertTrue(sock.web_tls)
         self.assertTrue(sock.usable)
+        self.assertTrue(sock.openai_ok)
         # An http:// real target does not prove HTTPS.
         plain = Proxy("1.1.1.2", 8080, "http")
         _apply_probe(plain, "401", 10.0, "http://real.test/v1/models", {200, 401},
@@ -647,7 +682,11 @@ class ExportAndEvictionTests(unittest.TestCase):
             meta = json.loads((api / "meta.json").read_text(encoding="utf-8"))
             self.assertEqual(meta["real_verified"], 6)
             self.assertEqual(meta["openai_ok"], 6)
+            self.assertEqual(meta["web_verified"], 6)
             self.assertEqual(meta["feed_count"], 3)
+            web = json.loads((api / "web.json").read_text(encoding="utf-8"))
+            self.assertEqual(web["count"], 6)
+            self.assertEqual(len((api / "web.txt").read_text().splitlines()), 6)
             catalog = json.loads((api / "catalog.json").read_text(encoding="utf-8"))
             self.assertEqual(catalog["real_verified"], 6)
             self.assertEqual(catalog["feed_count"], 3)

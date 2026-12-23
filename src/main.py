@@ -194,11 +194,13 @@ def cap_candidates(proxies: list[Proxy], limit: int) -> list[Proxy]:
 
 
 def filter_usable(proxies: list[Proxy], cfg: Config) -> list[Proxy]:
-    """Usability gate: keep only proxies verified against the real target over
-    HTTPS (OpenAI 200/401 + TLS). User-configured static proxies are exempt."""
+    """Usability gate: keep proxies that proved HTTPS works for normal websites
+    (echo judge over HTTPS / CONNECT+TLS) OR passed the OpenAI real-target
+    probe (200/401). OpenAI-verified proxies are also exported as their own
+    group (openai.txt / openai.json). Static proxies are exempt."""
     if not cfg.require_usability:
         return list(proxies)
-    return [p for p in proxies if "static" in p.sources or p.usable]
+    return [p for p in proxies if "static" in p.sources or p.usable or p.openai_ok]
 
 
 def trim_alive(proxies: list[Proxy], limit: int) -> list[Proxy]:
@@ -393,7 +395,7 @@ async def run(cfg: Config, args: argparse.Namespace) -> int:
         }
         print(
             f"[usability] kept={len(alive):,}/{before_gate:,} "
-            f"(real target HTTPS 200/401 verified)",
+            f"(HTTPS normal-web usable OR OpenAI 200/401 verified)",
             flush=True,
         )
 

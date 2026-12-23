@@ -68,10 +68,13 @@ IP-routed pools.
     (`real_target_engine: curl`, proxy-pool style) so an optional
     `upstream_proxy` / `PSPM_UPSTREAM_PROXY` (e.g. `http://127.0.0.1:7897`)
     can `--preproxy` the probe when the host cannot reach OpenAI directly.
-  - **Usability gate** (`require_usability: true`): the exported pool only
-    contains proxies verified against the real target over HTTPS
-    (`usable = real_ok AND (https_capable OR real_tls)`). Echo-only proxies are
-    counted in stats but never exported, so scraped means usable.
+  - **Usability gate** (`require_usability: true`): the exported pool keeps
+    proxies that proved HTTPS works for normal websites (`usable = https_capable
+    OR web_tls OR real_tls`) **or** passed the OpenAI real-target probe
+    (`openai_ok = real_ok`). OpenAI-verified proxies are also exported as a
+    separate group (`web.txt` = normal-web HTTPS usable, `openai.txt` =
+    OpenAI group, `feed.txt` = OpenAI group capped at 100). HTTP-echo-only
+    proxies are still dropped.
   - **Direct ingest** from the high-yield sources (`ProxyScrape v4 SOCKS5`,
     `monosans SOCKS5`, `hideip.me HTTP`, ...) straight through the real target,
     fixing echo-endpoint false negatives for SOCKS proxies.
@@ -245,8 +248,9 @@ docs/
     鈹溾攢鈹€ all.txt                # protocol://ip:port
     鈹溾攢鈹€ all_ipport.txt         # unique ip:port
     鈹溾攢鈹€ http.txt / https.txt / socks4.txt / socks5.txt
-    鈹溾攢鈹€ openai.txt / openai_uri.txt / openai.json   # real-target verified
-    鈹溾攢鈹€ feed.txt / feed.json                         # client feed (<=100)
+    鈹溾攢鈹€ web.txt / web_uri.txt / web.json             # normal-web HTTPS usable
+    鈹溾攢鈹€ openai.txt / openai_uri.txt / openai.json   # OpenAI-verified group
+    鈹溾攢鈹€ feed.txt / feed.json                         # OpenAI client feed (<=100)
     鈹溾攢鈹€ type/{kind}.json|.txt  # residential / datacenter / mobile / unknown
     鈹溾攢鈹€ type/{kind}/{proto}.json|.txt
     鈹溾攢鈹€ country/{CC}.json|.txt
@@ -334,7 +338,9 @@ The UI builder writes the same path. Facet counts for building are in
   "real_status": "401",
   "real_checked": "2026-12-04T12:00:05Z",
   "real_tls": true,
+  "web_tls": true,
   "usable": true,
+  "openai_ok": true,
   "pool": 7,
   "sources": ["TheSpeedX HTTP", "proxifly HTTP", "direct-real-target"]
 }
@@ -486,7 +492,7 @@ real_target_limit: 0
 real_target_fresh_hours: 6
 real_target_engine: curl     # curl | aiohttp | auto
 upstream_proxy: ""           # curl --preproxy (or env PSPM_UPSTREAM_PROXY)
-require_usability: true      # export ONLY HTTPS + OpenAI usability-verified proxies
+require_usability: true      # keep HTTPS normal-web usable OR OpenAI verified; OpenAI is a separate group
 
 direct_ingest: true
 direct_sources:

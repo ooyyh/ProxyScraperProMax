@@ -56,6 +56,7 @@ class Proxy:
     real_status: str = ""
     real_checked: str = ""
     real_tls: bool = False   # real-target success was over https:// (proves TLS)
+    web_tls: bool = False    # HTTPS echo judge succeeded (normal website usable)
 
     # Pool routing
     pool: int = 0
@@ -102,9 +103,15 @@ class Proxy:
 
     @property
     def usable(self) -> bool:
-        """Usability-verified: real target answered 200/401 AND HTTPS is proven
-        (CONNECT+TLS for HTTP proxies, or real_tls over SOCKS)."""
-        return self.real_ok is True and (self.https_capable or self.real_tls)
+        """Normal-website usable: HTTPS traffic was proven through the proxy
+        (CONNECT+TLS for HTTP proxies, HTTPS echo judge or HTTPS real target
+        for SOCKS). OpenAI usability is tracked separately via ``real_ok``."""
+        return self.https_capable or self.web_tls or self.real_tls
+
+    @property
+    def openai_ok(self) -> bool:
+        """OpenAI-usable group: real target answered HTTP 200/401."""
+        return self.real_ok is True
 
     def add_source(self, name: str) -> None:
         if not name:
@@ -177,7 +184,9 @@ class Proxy:
             "real_status": self.real_status,
             "real_checked": self.real_checked,
             "real_tls": self.real_tls,
+            "web_tls": self.web_tls,
             "usable": self.usable,
+            "openai_ok": self.openai_ok,
             "country": self.country,
             "country_code": self.country_code,
             "city": self.city,
@@ -218,6 +227,7 @@ class Proxy:
         proxy.real_status = str(data.get("real_status", "") or "")
         proxy.real_checked = str(data.get("real_checked", "") or "")
         proxy.real_tls = bool(data.get("real_tls", False))
+        proxy.web_tls = bool(data.get("web_tls", False))
         for attr in (
             "country", "country_code", "city", "isp", "org", "asn", "asname",
             "kind", "anonymity", "speed_tier", "last_checked",

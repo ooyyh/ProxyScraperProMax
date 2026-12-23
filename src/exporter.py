@@ -73,9 +73,8 @@ def feed_proxies(proxies: list[Proxy], feed_limit: int) -> list[Proxy]:
         p for p in proxies
         if p.real_ok is True
         and p.protocol in allowed
-        # HTTPS must be proven: CONNECT+TLS for HTTP(S) proxies, or the real
-        # target probe itself succeeded over https:// (real_tls) for SOCKS.
-        and (p.https_capable or p.real_tls)
+        # HTTPS must be proven (CONNECT+TLS / HTTPS echo / HTTPS real target).
+        and p.usable
     ]
     out.sort(key=lambda p: (p.speed_ms if p.speed_ms > 0 else float("inf"), p.address))
     return out[:limit]
@@ -195,6 +194,7 @@ def _build_meta(
 
     top_sources = [s for s in source_stats if s["parsed"] > 0][:30]
     real_verified = sum(1 for p in proxies if p.real_ok is True)
+    web_verified_count = sum(1 for p in proxies if p.usable)
     feed_count = len(feed_proxies(proxies, cfg.feed_limit))
     return {
         "version": "2.1.0",
@@ -208,8 +208,10 @@ def _build_meta(
         "by_kind": by_kind,
         "by_anonymity": by_anonymity,
         "by_speed": by_speed,
+        "web_verified": web_verified_count,
         "real_verified": real_verified,
         "openai_ok": real_verified,
+        "openai_group": real_verified,
         "feed_count": feed_count,
         "real_target": {
             "urls": list(cfg.real_target_urls),
@@ -257,7 +259,9 @@ def _build_catalog(proxies: list[Proxy], countries: list[dict], cfg: Config, gen
         "generated_at": generated_at,
         "total": len(proxies),
         "unique_ips": len({p.ip for p in proxies}),
+        "web_verified": sum(1 for p in proxies if p.usable),
         "real_verified": sum(1 for p in proxies if p.real_ok is True),
+        "openai_group": sum(1 for p in proxies if p.real_ok is True),
         "feed_count": len(feed_proxies(proxies, cfg.feed_limit)),
         "protocols": [
             {"key": proto, "count": sum(1 for p in proxies if _is_proto(p, proto))}
@@ -297,7 +301,8 @@ def _update_readme(readme_path: Path, meta: dict) -> None:
         f"| Mobile | {meta['by_kind']['mobile']:,} |\n"
         f"| HTTP / HTTPS | {meta['by_protocol']['http']:,} / {meta['by_protocol']['https']:,} |\n"
         f"| SOCKS4 / SOCKS5 | {meta['by_protocol']['socks4']:,} / {meta['by_protocol']['socks5']:,} |\n"
-        f"| Real-target verified | {meta.get('real_verified', 0):,} |\n"
+        f"| Web usable (HTTPS) | {meta.get('web_verified', 0):,} |\n"
+        f"| OpenAI verified group | {meta.get('real_verified', 0):,} |\n"
         f"| Client feed | {meta.get('feed_count', 0):,} |\n"
         f"| Sources (ok / total) | {meta['sources']['ok']:,} / {meta['sources']['total']:,} |\n"
         f"| Routed pools | {meta['pools_count']} |\n"
@@ -358,7 +363,21 @@ def export(
     })
     _write_text(api / "https_uri.txt", _txt_lines(https_verified, with_protocol=True))
 
-    # Real-target (OpenAI) verified exports + client feed ------------------
+    # Normal-web HTTPS usable group (includes OpenAI-verified proxies) -----
+    web_verified = [p for p in proxies if p.usable]
+    _write_text(api / "web.txt", _txt_lines(web_verified, with_protocol=False))
+    _write_text(api / "web_uri.txt", _txt_lines(web_verified, with_protocol=True))
+    _write_json(api / "web.json", {
+        "generated_at": generated_at,
+        "count": len(web_verified),
+        "verification": (
+            "HTTPS verified through the proxy: HTTP CONNECT+TLS echo (HTTPS judges) "
+            "or HTTPS echo/real target over SOCKS."
+        ),
+        "proxies": [p.to_dict() for p in web_verified],
+    })
+
+    # OpenAI-verified group (subset of normal-web usable) ------------------
     real_verified = [p for p in proxies if p.real_ok is True]
     _write_text(api / "openai.txt", _txt_lines(real_verified, with_protocol=False))
     _write_text(api / "openai_uri.txt", _txt_lines(real_verified, with_protocol=True))
@@ -379,7 +398,7 @@ def export(
         "generated_at": generated_at,
         "count": len(feed),
         "limit": max(1, min(int(cfg.feed_limit or 100), 100)),
-        "rules": "real_ok == true, protocol in (http, https, socks5), https_capable == true (or socks5), fastest first",
+        "rules": "OpenAI group: real_ok == true, protocol in (http, https, socks5), (https_capable or web_tls or real_tls), fastest first",
         "proxies": [p.to_dict() for p in feed],
     })
 
@@ -498,7 +517,9 @@ def export(
             "real_status": "HTTP status string from the real target (000 = unreachable)",
             "real_checked": "ISO-8601 UTC of the last real-target probe",
             "real_tls": "boolean (real-target probe succeeded over https://)",
-            "usable": "boolean (real_ok AND (https_capable OR real_tls))",
+            "web_tls": "boolean (HTTPS echo judge succeeded through the proxy)",
+            "usable": "boolean (HTTPS works for normal websites: https_capable OR web_tls OR real_tls)",
+            "openai_ok": "boolean (real_ok, OpenAI-verified group)",
             "pool": "integer",
             "sources": "array of source names",
         },
@@ -507,6 +528,10 @@ def export(
             "protocol": "api/v1/{proto}.txt",
             "https_verified_json": "api/v1/https.json",
             "https_verified_uri": "api/v1/https_uri.txt",
+            "web_usable": "api/v1/web.txt",
+            "web_usable_json": "api/v1/web.json",
+            "web_usable_uri": "api/v1/web_uri.txt",
+            "openai_group": "api/v1/openai.txt",
             "openai_verified": "api/v1/openai.txt",
             "openai_verified_json": "api/v1/openai.json",
             "openai_verified_uri": "api/v1/openai_uri.txt",
@@ -536,8 +561,10 @@ def export(
         "by_protocol": meta["by_protocol"],
         "by_kind": meta["by_kind"],
         "by_speed": meta["by_speed"],
+        "web_verified": meta.get("web_verified", 0),
         "real_verified": meta.get("real_verified", 0),
         "openai_ok": meta.get("openai_ok", 0),
+        "openai_group": meta.get("openai_group", 0),
         "feed_count": meta.get("feed_count", 0),
         "pools": cfg.pool_count,
         "sources": {

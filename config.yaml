@@ -51,8 +51,10 @@ real_target_engine: curl   # curl (proxy-pool style, supports --preproxy) | aioh
 upstream_proxy: ""         # curl --preproxy; also read from env PSPM_UPSTREAM_PROXY
                            # e.g. "http://127.0.0.1:7897" when api.openai.com is blocked directly
 
-# Usability gate: export ONLY proxies verified against the real target over
-# HTTPS (OpenAI 200/401 + TLS). Off pool is kept in stats only.
+# Usability gate: keep proxies that proved HTTPS works for normal websites
+# (HTTPS echo judge / CONNECT+TLS / real target over HTTPS) OR passed the
+# OpenAI probe. OpenAI-verified proxies are also exported as their own group
+# (api/v1/openai.txt / openai.json); normal-web usable group is api/v1/web.*
 require_usability: true
 
 # Direct ingest: high-yield sources probed straight against the real target

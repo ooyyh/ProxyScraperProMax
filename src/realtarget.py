@@ -176,6 +176,8 @@ def _apply_probe(proxy: Proxy, status: str, latency: float, url: str, ok_statuse
     proxy.real_status = status
     proxy.real_checked = now
     proxy.real_tls = bool(good and is_tls)
+    if good and is_tls:
+        proxy.web_tls = True
     if good:
         if latency > 0 and (proxy.speed_ms <= 0 or mark_alive):
             proxy.speed_ms = latency
