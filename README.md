@@ -20,16 +20,16 @@ IP-routed pools.
 
 | Metric | Value |
 |---|---|
-| Last update | `2026-12-23T06:30:46Z` |
-| Live proxies | **16,305** |
-| Unique IPs | 12,036 |
-| Countries | 102 |
-| Residential | 2,019 |
-| Datacenter | 14,229 |
-| Mobile | 57 |
-| HTTP / HTTPS | 14,891 / 901 |
-| SOCKS4 / SOCKS5 | 507 / 907 |
-| Sources (ok / total) | 512 / 1,791 |
+| Last update | `2026-12-23T07:30:27Z` |
+| Live proxies | **16,501** |
+| Unique IPs | 11,605 |
+| Countries | 100 |
+| Residential | 1,781 |
+| Datacenter | 14,679 |
+| Mobile | 41 |
+| HTTP / HTTPS | 14,923 / 579 |
+| SOCKS4 / SOCKS5 | 547 / 1,031 |
+| Sources (ok / total) | 508 / 1,791 |
 | Routed pools | 16 |
 <!-- STATS:END -->
 
