@@ -20,19 +20,19 @@ IP-routed pools.
 
 | Metric | Value |
 |---|---|
-| Last update | `2026-12-29T12:30:25Z` |
-| Live proxies | **1,100** |
-| Unique IPs | 788 |
+| Last update | `2026-12-29T13:22:23Z` |
+| Live proxies | **1,055** |
+| Unique IPs | 701 |
 | Countries | 76 |
-| Residential | 642 |
-| Datacenter | 437 |
-| Mobile | 21 |
-| HTTP / HTTPS | 943 / 611 |
-| SOCKS4 / SOCKS5 | 16 / 141 |
-| Web usable (HTTPS) | 1,100 |
-| OpenAI verified group | 445 |
+| Residential | 550 |
+| Datacenter | 488 |
+| Mobile | 17 |
+| HTTP / HTTPS | 866 / 486 |
+| SOCKS4 / SOCKS5 | 19 / 170 |
+| Web usable (HTTPS) | 1,055 |
+| OpenAI verified group | 533 |
 | Client feed | 100 |
-| Sources (ok / total) | 501 / 1,794 |
+| Sources (ok / total) | 499 / 1,794 |
 | Routed pools | 16 |
 <!-- STATS:END -->
 
